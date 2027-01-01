@@ -108,23 +108,29 @@ const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
  * least 32 characters and the base URL must be HTTPS (HTTP is allowed only
  * for a loopback host, e.g. `next start` on a laptop).
  */
+/** A missing or invalid auth setting. Its messages are fixed text, safe to log. */
+export class OfficerAuthConfigurationError extends Error {}
+
 export function officerAuthConfig(env: Record<string, string | undefined>): { baseURL: string; secret: string } {
   const baseURL = env.BETTER_AUTH_URL?.trim();
   const secret = env.BETTER_AUTH_SECRET;
-  if (!baseURL || !secret) throw new Error('BETTER_AUTH_URL and BETTER_AUTH_SECRET are required.');
+  if (!baseURL || !secret)
+    throw new OfficerAuthConfigurationError('BETTER_AUTH_URL and BETTER_AUTH_SECRET are required.');
 
   let url: URL;
   try {
     url = new URL(baseURL);
   } catch {
-    throw new Error('BETTER_AUTH_URL must be an absolute URL.');
+    throw new OfficerAuthConfigurationError('BETTER_AUTH_URL must be an absolute URL.');
   }
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('BETTER_AUTH_URL must be an HTTP(S) URL.');
+  if (url.protocol !== 'https:' && url.protocol !== 'http:')
+    throw new OfficerAuthConfigurationError('BETTER_AUTH_URL must be an HTTP(S) URL.');
 
   if (env.NODE_ENV === 'production') {
-    if (secret.length < 32) throw new Error('BETTER_AUTH_SECRET must be at least 32 characters in production.');
+    if (secret.length < 32)
+      throw new OfficerAuthConfigurationError('BETTER_AUTH_SECRET must be at least 32 characters in production.');
     if (url.protocol !== 'https:' && !LOOPBACK_HOSTS.has(url.hostname)) {
-      throw new Error('BETTER_AUTH_URL must use https in production.');
+      throw new OfficerAuthConfigurationError('BETTER_AUTH_URL must use https in production.');
     }
   }
   return { baseURL, secret };
