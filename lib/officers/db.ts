@@ -90,13 +90,23 @@ export function validateOfficerDatabaseUrl(connectionString: string) {
  */
 export function officerPoolConfig(
   connectionString: string,
-  readCertificate: (path: string) => string = (path) => readFileSync(path, 'utf8')
+  readCertificate: (path: string) => string = (path) => readFileSync(path, 'utf8'),
+  inlineCertificate: string | undefined = process.env.RCC_DATABASE_CA_CERT
 ): Pick<PoolConfig, 'connectionString' | 'ssl'> {
   const { uri, isLoopback } = parseOfficerDatabaseUrl(connectionString);
   if (isLoopback) return { connectionString };
 
   const rootCertPath = uri.searchParams.get('sslrootcert');
   let ca: string | undefined;
+  // Hosts without a filesystem for certificates (Vercel) pass the CA's PEM in
+  // RCC_DATABASE_CA_CERT instead; literal "\n" sequences are accepted too.
+  const inline = inlineCertificate?.trim().replace(/\\n/g, '\n');
+  if (!rootCertPath && inline) {
+    if (!inline.includes('-----BEGIN CERTIFICATE-----')) {
+      throw new OfficerDatabaseConfigurationError('RCC_DATABASE_CA_CERT must be a PEM certificate.');
+    }
+    ca = inline;
+  }
   if (rootCertPath) {
     try {
       ca = readCertificate(rootCertPath);
