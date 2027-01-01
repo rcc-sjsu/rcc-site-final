@@ -5,6 +5,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool, type PoolConfig } from 'pg';
 import { isOfficerEmail, normalizeOfficerEmail } from './email';
 import { editors } from './schema';
+import { isSupabaseDatabaseHost, SUPABASE_ROOT_2021_CA } from './supabase-ca';
 
 export class OfficerDatabaseConfigurationError extends Error {}
 
@@ -86,7 +87,8 @@ export function validateOfficerDatabaseUrl(connectionString: string) {
  * unchanged (no TLS needed locally). Remote URIs lose their TLS query
  * parameters, which pg would otherwise parse and let override these options,
  * and get verified TLS explicitly: certificate chain, hostname (SNI), and the
- * CA from sslrootcert when one is named.
+ * CA: from sslrootcert, else RCC_DATABASE_CA_CERT, else the built-in Supabase
+ * root for Supabase hosts.
  */
 export function officerPoolConfig(
   connectionString: string,
@@ -117,6 +119,8 @@ export function officerPoolConfig(
   for (const key of TLS_PARAMS) uri.searchParams.delete(key);
 
   const hostname = uri.hostname.replace(/^\[(.+)\]$/, '$1');
+  // Supabase hosts need no configured CA: its public root is built in.
+  if (!ca && isSupabaseDatabaseHost(hostname)) ca = SUPABASE_ROOT_2021_CA;
   return {
     connectionString: uri.toString(),
     ssl: {

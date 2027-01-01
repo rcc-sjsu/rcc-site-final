@@ -405,3 +405,29 @@ test('remote pool TLS takes the CA from RCC_DATABASE_CA_CERT when no sslrootcert
   // Still verify-full only, and never relaxed.
   assert.throws(() => officerPoolConfig(`${remote}?sslmode=require`, undefined, pem), /verify-full/);
 });
+
+test('Supabase hosts get the built-in Supabase root CA when none is configured', async () => {
+  const { SUPABASE_ROOT_2021_CA } = await import('../lib/officers/supabase-ca');
+  const supabase = officerPoolConfig(
+    'postgresql://rcc_officer_runtime.projref:pw@aws-0-us-west-1.pooler.supabase.com:5432/postgres?sslmode=verify-full',
+    undefined,
+    undefined
+  );
+  assert.equal((supabase.ssl as { ca?: string }).ca, SUPABASE_ROOT_2021_CA);
+  assert.equal((supabase.ssl as { rejectUnauthorized?: boolean }).rejectUnauthorized, true);
+  assert.match(SUPABASE_ROOT_2021_CA, /^-----BEGIN CERTIFICATE-----\n[\s\S]+\n-----END CERTIFICATE-----\n$/);
+  // Other hosts keep Node's default trust store.
+  const other = officerPoolConfig(
+    'postgresql://rcc_officer_runtime:pw@db.example.com:5432/postgres?sslmode=verify-full',
+    undefined,
+    undefined
+  );
+  assert.equal((other.ssl as { ca?: string }).ca, undefined);
+  // Look-alike hosts don't count as Supabase.
+  const lookalike = officerPoolConfig(
+    'postgresql://rcc_officer_runtime:pw@supabase.com.evil.example:5432/postgres?sslmode=verify-full',
+    undefined,
+    undefined
+  );
+  assert.equal((lookalike.ssl as { ca?: string }).ca, undefined);
+});

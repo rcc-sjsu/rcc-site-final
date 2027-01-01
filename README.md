@@ -295,8 +295,9 @@ features uses its own accounts.
    Set the server-only `RCC_DATABASE_URL` to the scoped role's PostgreSQL URI.
    Use `rcc_officer_runtime` as the direct-connection username or
    `rcc_officer_runtime.<project-ref>` with Supabase's session pooler.
-   Use certificate verification with `sslmode=verify-full` and an accessible
-   Supabase CA certificate in `sslrootcert`. The app accepts only the scoped
+   Use certificate verification with `sslmode=verify-full`; the Supabase root
+   CA is built in, so no certificate file or `sslrootcert` is needed (other
+   hosts can name one in `sslrootcert` or `RCC_DATABASE_CA_CERT`). The app accepts only the scoped
    runtime role. Keep `RCC_MIGRATION_DATABASE_URL` and the owner password out of
    the deployed application environment and client bundle.
 
