@@ -11,8 +11,10 @@ const exploreLinks = [
   { label: 'Home', href: '/' },
   { label: 'About Us', href: '/about' },
   { label: 'Events', href: '/events' },
+  { label: 'Opportunities', href: '/opportunities' },
   { label: 'Ambassadors', href: '/ambassadors' },
   { label: 'Contact Us', href: '/contact' },
+  { label: 'Officer sign-in', href: '/dashboard' },
 ];
 
 const contactLinks = [

@@ -4,3 +4,4 @@ dist/
 
 # Ignore node modules
 node_modules/
+lib/officers/email-assets.ts

@@ -251,3 +251,101 @@ When you are assigned a task, keep this workflow in mind:
 Please, **do not** change `compilerOptions.jsx`! Next.js _requires_
 this value to be `"react-jsx"`, and will overwrite it if you change it! If you
 write a commit that changes this option, it **will be rejected**!
+
+## Officer dashboard
+
+The officer dashboard at `/dashboard` manages the public Events and Opportunities
+pages. Both listings and Better Auth accounts are stored in the project's
+Supabase Postgres database and accessed through Drizzle ORM. The SQL migration
+creates the tables and their access controls. The existing Supabase Auth integration for student
+features uses its own accounts.
+
+1. For an existing deployment, stop traffic to the old officer application
+   before migrating. Run the migration with a database owner that can create
+   roles and policies. Supply `RCC_MIGRATION_DATABASE_URL` from a terminal or
+   secret store available only to the migration process.
+
+   For a new database, set `RCC_FIRST_ADMIN_EMAIL` to an invited officer's
+   `@sjsu.edu` address or `rcc.sjsu@gmail.com`, then run:
+
+   ```sh
+   node scripts/migrate-officers.mjs initial
+   ```
+
+   This installs migrations 04 through 06 and imports the Fall 2026 events.
+   When migrations 04 and 05 are already installed, run only:
+
+   ```sh
+   node scripts/migrate-officers.mjs harden
+   ```
+
+   Migration 06 invalidates outstanding plaintext password reset links.
+   Officers with an outstanding link can request a new one after cutover.
+
+2. Set a password for the new, narrowly scoped `rcc_officer_runtime` role
+   using an interactive PostgreSQL client, then enable its login. For example,
+   `psql` prompts for the password without including it in SQL history:
+
+   ```sh
+   PGDATABASE="$RCC_MIGRATION_DATABASE_URL" psql -v ON_ERROR_STOP=1 \
+     -c '\password rcc_officer_runtime' \
+     -c 'alter role rcc_officer_runtime login;'
+   ```
+
+   Set the server-only `RCC_DATABASE_URL` to the scoped role's PostgreSQL URI.
+   Use `rcc_officer_runtime` as the direct-connection username or
+   `rcc_officer_runtime.<project-ref>` with Supabase's session pooler.
+   Use certificate verification with `sslmode=verify-full` and an accessible
+   Supabase CA certificate in `sslrootcert`. The app accepts only the scoped
+   runtime role. Keep `RCC_MIGRATION_DATABASE_URL` and the owner password out of
+   the deployed application environment and client bundle.
+
+3. Set `BETTER_AUTH_URL` to the app origin, generate a unique
+   `BETTER_AUTH_SECRET` with `openssl rand -base64 32`, and configure the
+   Google OAuth client with `<BETTER_AUTH_URL>/api/auth/callback/google`
+   as its authorized redirect URI. The expected SJSU Google Workspace hosted
+   domain is `sjsu.edu` by default. Set `RCC_GOOGLE_WORKSPACE_DOMAIN` only
+   if the institution confirms its authorized tenant uses a different primary
+   hosted domain. Campus Google accounts must present that claim. Eligible
+   officers can use mailbox-based setup when Google sign-in is unavailable.
+
+4. Set `RESEND_API_KEY` and `RCC_AUTH_EMAIL_FROM` from a Resend account with a
+   verified sending domain. Without a verified domain, Resend delivers only to
+   the account owner. In local development, leaving either value unset enables
+   a console fallback that prints the recipient domain and action URL for
+   clicking locally; production disables this fallback. Setup and reset emails
+   share a one-minute cooldown per address. Reset links
+   expire in 15 minutes and can be redeemed once. To preserve per-IP limits,
+   set `RCC_AUTH_TRUSTED_IP_HEADER` to the header your ingress always replaces
+   with the actual client IP and block direct access to the origin. With no
+   trusted header configured, Better Auth uses a shared endpoint limit in
+   production. Keep request bodies and query strings out of auth logs.
+   Password setup links use a one-time token in the query string.
+
+5. Start only the updated app and restore traffic. Verify that the scoped role
+   can read published listings, an invited officer can sign in and update a
+   test listing, and an admin can grant and revoke editor access. Verify a
+   real invited SJSU Workspace account and a reset-email delivery using the
+   deployed OAuth and mail configuration.
+
+Admins grant access to individual `@sjsu.edu` addresses or the exact address
+`rcc.sjsu@gmail.com`, then share `/officers/sign-in`. Invited editors can
+continue with Google or request a setup link and choose a password. To use both
+methods, connect Google or set up password sign-in from the same dashboard
+account. Admins can revoke editor access on the dashboard. Admin role changes
+are made through Postgres.
+
+Editors can save a draft or publish directly from the listing editor.
+Events move to the past schedule after they pass, and the upcoming list shows events
+through their final day. Opportunities with deadlines stay visible through
+the deadline. Both use Pacific calendar dates.
+
+To run the officer security checks with synthetic data, use Bun and point
+`RCC_EMBEDDED_POSTGRES_PATH` at the entry file of an `embedded-postgres`
+installation outside the app. The script creates a disposable database and
+uses synthetic Google and email responses.
+
+```sh
+RCC_EMBEDDED_POSTGRES_PATH=/absolute/path/to/embedded-postgres/dist/index.js \
+  bun run scripts/test-officer-security.ts
+```

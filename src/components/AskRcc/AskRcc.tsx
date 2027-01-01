@@ -2,7 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowUpIcon, ChevronDownIcon, MicIcon, RotateCcwIcon, ThumbsDownIcon, ThumbsUpIcon } from 'lucide-react';
+import {
+  ArrowUpIcon,
+  XIcon,
+  ChevronDownIcon,
+  MessageCircleQuestionIcon,
+  MicIcon,
+  RotateCcwIcon,
+  ThumbsDownIcon,
+  ThumbsUpIcon,
+} from 'lucide-react';
 import { track } from '@vercel/analytics';
 import { cn } from '@/lib/utils';
 import { answerQuestion, PLACEHOLDER_QUESTIONS, SUGGESTIONS, type AskLink } from './answers';
@@ -62,6 +71,32 @@ export default function AskRcc() {
   const [typedPlaceholder, setTypedPlaceholder] = useState('');
 
   const active = focused || panelOpen;
+  // phones: collapsed to a 44px button so the pill never sits on top of page content
+  const [mobileOpen, setMobileOpen] = useState(false);
+  // a typed draft no longer keeps the composer open: it is kept in `value` for when it reopens
+  const collapsedMobile = !active && !mobileOpen;
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const [launcherFocused, setLauncherFocused] = useState(false);
+  /** set when the composer is closed from the keyboard or its close button: focus returns to the launcher */
+  const focusLauncher = useRef(false);
+  useEffect(() => {
+    if (mobileOpen) inputRef.current?.focus();
+  }, [mobileOpen]);
+  useEffect(() => {
+    if (!collapsedMobile || !focusLauncher.current) return;
+    focusLauncher.current = false;
+    launcherRef.current?.focus();
+  }, [collapsedMobile]);
+
+  const isPhone = () => window.matchMedia('(max-width: 639px)').matches;
+  /** collapse everything (the conversation and any draft are kept) */
+  const collapse = useCallback((returnFocus: boolean) => {
+    focusLauncher.current = returnFocus && isPhone();
+    setFocused(false);
+    setPanelOpen(false);
+    setMobileOpen(false);
+    inputRef.current?.blur();
+  }, []);
 
   // on phones: lift above the on-screen keyboard, size the panel to the visible area, and tuck the collapsed pill
   // away while scrolling down so it doesn't sit on top of content
@@ -152,16 +187,11 @@ export default function AskRcc() {
   useEffect(() => {
     if (!active) return;
     const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) {
-        setFocused(false);
-        setPanelOpen(false);
-      }
+      if (!rootRef.current?.contains(event.target as Node)) collapse(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      setFocused(false);
-      setPanelOpen(false);
-      inputRef.current?.blur();
+      collapse(true);
     };
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
@@ -169,7 +199,7 @@ export default function AskRcc() {
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [active]);
+  }, [active, collapse]);
 
   // keep the newest message in view: when messages arrive, and whenever the panel resizes (e.g. the keyboard opens)
   const scrollToLatest = useCallback(() => {
@@ -281,7 +311,7 @@ export default function AskRcc() {
       ref={rootRef}
       className={cn(
         'pointer-events-none fixed inset-x-0 z-[900] flex flex-col items-center gap-2 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-transform duration-300 ease-cta sm:px-4 sm:pb-6',
-        tucked && !active && 'translate-y-[calc(100%+1rem)]'
+        tucked && !active && !launcherFocused && 'translate-y-[calc(100%+1rem)]'
       )}
       style={{ bottom: keyboardOffset }}
     >
@@ -308,7 +338,7 @@ export default function AskRcc() {
               type="button"
               onClick={() => setMessages([])}
               disabled={busy}
-              className="flex size-10 items-center justify-center rounded-full text-white/70 sm:size-7 transition-colors outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/50 disabled:opacity-40"
+              className="flex size-11 items-center justify-center rounded-full text-white/70 sm:size-7 transition-colors outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/50 disabled:opacity-40"
               aria-label="Start a new chat"
             >
               <RotateCcwIcon className="size-3.5" />
@@ -316,7 +346,7 @@ export default function AskRcc() {
             <button
               type="button"
               onClick={() => setPanelOpen(false)}
-              className="flex size-10 items-center justify-center rounded-full text-white/70 sm:size-7 transition-colors outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/50"
+              className="flex size-11 items-center justify-center rounded-full text-white/70 sm:size-7 transition-colors outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/50"
               aria-label="Minimize"
             >
               <ChevronDownIcon className="size-4" />
@@ -383,13 +413,27 @@ export default function AskRcc() {
               <button
                 type="button"
                 onClick={() => (suggestion === 'Show my conversation' ? setPanelOpen(true) : ask(suggestion))}
-                className="rounded-full bg-white/95 px-4 py-2 text-left text-sm text-rcc-ink shadow-lg shadow-rcc-ink/20 ring-1 ring-rcc-ink/10 backdrop-blur-md transition-colors outline-none hover:bg-[#f1eafb] hover:text-rcc-violet focus-visible:ring-3 focus-visible:ring-[#f0479a]/50"
+                className="min-h-11 rounded-full bg-white/95 px-4 py-2 text-left sm:min-h-0 text-sm text-rcc-ink shadow-lg shadow-rcc-ink/20 ring-1 ring-rcc-ink/10 backdrop-blur-md transition-colors outline-none hover:bg-[#f1eafb] hover:text-rcc-violet focus-visible:ring-3 focus-visible:ring-[#f0479a]/50"
               >
                 {suggestion}
               </button>
             </li>
           ))}
         </ul>
+      )}
+
+      {collapsedMobile && (
+        <button
+          ref={launcherRef}
+          type="button"
+          onClick={() => setMobileOpen(true)}
+          onFocus={() => setLauncherFocused(true)}
+          onBlur={() => setLauncherFocused(false)}
+          aria-label={value ? 'Ask RCC a question (draft saved)' : 'Ask RCC a question'}
+          className="pointer-events-auto flex size-11 items-center justify-center self-end rounded-full bg-white text-rcc-violet shadow-[0_10px_30px_-6px_rgb(16_42_67/0.28)] ring-1 ring-rcc-ink/10 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:hidden"
+        >
+          <MessageCircleQuestionIcon aria-hidden className="size-5" />
+        </button>
       )}
 
       {/* the input pill */}
@@ -401,7 +445,8 @@ export default function AskRcc() {
         className={cn(
           'pointer-events-auto flex h-12 max-w-full items-center gap-1 rounded-full bg-white pr-1.5 pl-5 shadow-[0_10px_30px_-6px_rgb(16_42_67/0.28)] ring-1 ring-rcc-ink/10 transition-[width,box-shadow] duration-300 ease-cta',
           width,
-          active && 'ring-rcc-violet/25'
+          active && 'ring-rcc-violet/25',
+          collapsedMobile && 'max-sm:hidden'
         )}
       >
         <input
@@ -424,7 +469,7 @@ export default function AskRcc() {
             type="button"
             onClick={toggleListening}
             className={cn(
-              'flex size-9 shrink-0 items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+              'flex size-11 shrink-0 items-center justify-center rounded-full transition-colors outline-none sm:size-9 focus-visible:ring-3 focus-visible:ring-ring/50',
               listening ? 'bg-[#d00870]/10 text-[#d00870]' : 'text-rcc-ink/70 hover:bg-rcc-ink/5 hover:text-rcc-ink'
             )}
             aria-label={listening ? 'Stop dictation' : 'Ask with your voice'}
@@ -437,12 +482,21 @@ export default function AskRcc() {
           type="submit"
           disabled={!value.trim() || busy}
           className={cn(
-            'flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,color,scale] duration-200 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-90',
+            'flex size-11 shrink-0 items-center justify-center rounded-full transition-[background-color,color,scale] sm:size-9 duration-200 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-90',
             value.trim() && !busy ? 'bg-[#d00870] text-white hover:bg-[#b0065e]' : 'bg-rcc-ink/8 text-rcc-ink/45'
           )}
           aria-label="Send"
         >
           <ArrowUpIcon className="size-4" />
+        </button>
+        {/* phones: a visible way out of the composer (Esc and tapping outside also work) */}
+        <button
+          type="button"
+          onClick={() => collapse(true)}
+          className="flex size-11 shrink-0 items-center justify-center rounded-full text-rcc-ink/70 outline-none hover:bg-rcc-ink/5 hover:text-rcc-ink focus-visible:ring-3 focus-visible:ring-ring/50 sm:hidden"
+          aria-label="Close Ask RCC"
+        >
+          <XIcon aria-hidden className="size-4" />
         </button>
       </form>
     </div>

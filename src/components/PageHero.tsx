@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 
 /**
  * Dark, centered hero used at the top of every inner page so they match the homepage: the page's photo under the
- * interactive pixel veil, a badge, a headline (`accent` is shown in magenta after `title`), a description, and
+ * pixel veil, a badge, a headline (`accent` is shown in magenta after `title`), a description, and
  * optional actions. The header renders in its light-on-dark theme over it.
  */
 export default function PageHero({
@@ -45,7 +45,8 @@ export default function PageHero({
         data-page-hero-photo=""
         style={{ objectPosition: imagePosition }}
       />
-      {/* pixel veil drawn from the photo above; without WebGL it stays hidden and the photo shows */}
+      {/* pixel veil drawn from the photo; drifts, clears around the pointer, leaves a magenta trail.
+          Without WebGL it stays hidden and the photo shows. */}
       <PixelVeil imageSelector="img[data-page-hero-photo]" />
       <div className="absolute inset-0 -z-10 bg-linear-to-br from-rcc-ink/70 via-rcc-navy/50 to-rcc-violet/45" />
       {/* soft dark glow behind the centered text so it stays readable over the pixels */}

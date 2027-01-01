@@ -4,7 +4,7 @@ import styles from './CompaniesSection.module.css';
 
 const companyIconsPath = '/home_images/new_company_icons';
 
-const companies: Partner[] = [
+export const companies: Partner[] = [
   {
     name: 'Credo AI',
     src: `${companyIconsPath}/credo_ai.svg`,

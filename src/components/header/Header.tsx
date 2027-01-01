@@ -7,6 +7,7 @@ import { ArrowRightIcon, Menu, X } from 'lucide-react';
 import { NavigationMenu } from '@base-ui/react/navigation-menu';
 import { cn } from '@/lib/utils';
 
+import OfficerMenu from './OfficerMenu';
 import style from './header.module.css';
 import { usePathname } from 'next/navigation';
 
@@ -19,6 +20,7 @@ const nav_items: NavItem[] = [
   { text: 'Home', href: '/' },
   { text: 'About Us', href: '/about' },
   { text: 'Events', href: '/events' },
+  { text: 'Opportunities', href: '/opportunities' },
   { text: 'Ambassadors', href: '/ambassadors' },
   { text: 'Contact Us', href: '/contact' },
   // TODO: replace the href w/ link to the Past Work page and uncomment me
@@ -27,7 +29,7 @@ const nav_items: NavItem[] = [
 ];
 
 // pages that open with a dark hero the header overlaps (see PageHero / the homepage hero)
-const DARK_HERO_PAGES = ['/', '/about', '/events', '/ambassadors', '/contact'];
+const DARK_HERO_PAGES = ['/', '/about', '/events', '/opportunities', '/ambassadors', '/contact'];
 
 function initialHeaderThemeFor(pathname: string): string {
   return DARK_HERO_PAGES.includes(pathname) ? 'Homepage' : 'Standard';
@@ -124,7 +126,7 @@ export default function Header() {
           <span className="relative size-9 overflow-hidden rounded-full bg-white ring-2 ring-[#9b6cf2] transition-transform duration-300 ease-cta group-hover/logo:rotate-[-8deg]">
             <Image alt="" fill src="/rcc-logo-transparent.png" sizes="36px" />
           </span>
-          <span className={cn('hidden font-mono text-sm font-bold tracking-wider uppercase lg:block', style.text)}>
+          <span className={cn('hidden font-mono text-sm font-bold tracking-wider uppercase xl:block', style.text)}>
             Responsible Computing Club
           </span>
         </Link>
@@ -137,7 +139,7 @@ export default function Header() {
         <Link
           href="/about#get-involved"
           className={cn(
-            'group/cta hidden h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#d00870] px-4 font-mono text-xs font-bold tracking-wide text-white uppercase transition-[background-color,scale] duration-200 ease-hover outline-none hover:bg-[#b0065e] focus-visible:ring-3 focus-visible:ring-[#f0479a]/50 active:scale-[0.97] md:inline-flex'
+            'group/cta hidden h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#d00870] px-4 font-mono text-xs font-bold tracking-wide text-white uppercase transition-[background-color,scale] duration-200 ease-hover outline-none hover:bg-[#b0065e] focus-visible:ring-3 focus-visible:ring-[#f0479a]/50 active:scale-[0.97] lg:inline-flex'
           )}
         >
           Join RCC
@@ -147,12 +149,14 @@ export default function Header() {
           />
         </Link>
 
+        <OfficerMenu />
+
         {/* Mobile Nav */}
         <button
           type="button"
           onClick={() => setMobileOpen(!mobileOpen)}
           className={cn(
-            'flex size-10 items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:hidden',
+            'flex size-10 items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:hidden',
             style.menuButton
           )}
           aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
@@ -167,7 +171,7 @@ export default function Header() {
         <nav
           id="mobile-nav"
           aria-label="Main"
-          className="border-t border-rcc-ink/10 bg-white px-4 pt-2 pb-5 shadow-lg shadow-rcc-ink/10 md:hidden motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2"
+          className="border-t border-rcc-ink/10 bg-white px-4 pt-2 pb-5 shadow-lg shadow-rcc-ink/10 lg:hidden motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2"
         >
           <ul className="flex flex-col">
             {nav_items.map((item) => {
@@ -245,7 +249,7 @@ function DesktopNav({ pathname }: { pathname: string }) {
   }, [moveTo, currentLink]);
 
   return (
-    <NavigationMenu.Root className="hidden md:block">
+    <NavigationMenu.Root className="hidden lg:block">
       <NavigationMenu.List
         ref={listRef}
         className={cn('relative flex items-center gap-1 rounded-full p-1', style.navTrack)}

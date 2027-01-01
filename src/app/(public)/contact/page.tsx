@@ -7,13 +7,13 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowUpRightIcon, MailIcon } from 'lucide-react';
 import { FaDiscord, FaInstagram, FaLinkedin } from 'react-icons/fa';
 import PageHero from '@/components/PageHero';
+import heroImage from '@/public/images/rcc-case-comp.png';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { FieldGroup, Field, FieldLabel, FieldError } from '@/components/ui/field';
 import { contactFormSchema, type ContactFormValues } from '@/lib/contact';
-import heroImage from '@/public/images/rcc-case-comp.png';
 
 const channels = [
   { label: 'Email', value: 'rcc.sjsu@gmail.com', href: 'mailto:rcc.sjsu@gmail.com', icon: MailIcon },
@@ -62,11 +62,11 @@ export default function ContactPage() {
   return (
     <div style={{ overflow: 'clip' }}>
       <PageHero
+        image={heroImage}
         badge="Contact"
         title="Let's"
         accent="talk."
         description="Students, faculty, and industry partners: fill out the form if you'd like to reach out to the RCC team!"
-        image={heroImage}
         className="lg:min-h-[52svh]"
       />
 

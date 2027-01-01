@@ -1,12 +1,17 @@
 import Reveal from '@/components/Reveal';
 import { TickButton } from '@/components/ui/pixel-button';
 import EventCard from '../../events/components/EventCard';
-import events, { getEventEndDate } from '../../events/data/Events';
+import { getEventEndDate, getEventStartDay } from '../../events/data/Events';
+import { loadEvents } from '../../events/data/loadEvents';
 import SectionHeading from '@/components/SectionHeading';
 
-export default function UpcomingEventsSection() {
+export default async function UpcomingEventsSection() {
+  const events = await loadEvents();
   const now = new Date();
-  const upcoming = events.filter((event) => getEventEndDate(event) >= now).slice(0, 3);
+  const upcoming = [...events]
+    .sort((a, b) => getEventStartDay(a).getTime() - getEventStartDay(b).getTime())
+    .filter((event) => getEventEndDate(event) >= now)
+    .slice(0, 3);
 
   return (
     <section className="bg-muted py-20 sm:py-28" aria-labelledby="upcoming-heading">

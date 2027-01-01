@@ -1,18 +1,24 @@
 // Fall 2026 events, from the "FY27 RCC Upcoming Events" sheet. Dates are YYYY-MM-DD; leave a field out when it isn't
 // known yet (the site shows "TBA"). `imageURL` is only for real flyers; events without one get a generated date cover.
 
-export type EventKind =
-  | 'Meeting'
-  | 'Social'
-  | 'Workshop'
-  | 'Talk'
-  | 'Panel'
-  | 'Networking'
-  | 'Hackathon'
-  | 'Tour'
-  | 'Tabling';
+import { pacificToday } from '@/lib/officers/dates';
 
-type EventData = {
+export const EVENT_KINDS = [
+  'Event',
+  'Meeting',
+  'Social',
+  'Workshop',
+  'Talk',
+  'Panel',
+  'Networking',
+  'Hackathon',
+  'Tour',
+  'Tabling',
+] as const;
+
+export type EventKind = (typeof EVENT_KINDS)[number];
+
+export type EventData = {
   id: string;
   title: string;
   kind: EventKind;
@@ -297,18 +303,18 @@ function formatDateRange(start: Date, end: Date, month: 'long' | 'short') {
   return `${startText}–${end.toLocaleDateString('en-US', { month, day: 'numeric' })}`;
 }
 
-const events = data
-  .map((event) => {
-    const start = parseDay(event.start);
-    const end = parseDay(event.end ?? event.start);
-    return {
-      ...event,
-      // display dates, e.g. "October 23–24" and "Oct 23–24"
-      date: formatDateRange(start, end, 'long'),
-      shortDate: formatDateRange(start, end, 'short'),
-    };
-  })
-  .sort((a, b) => a.start.localeCompare(b.start));
+export function formatEvent(event: EventData) {
+  const start = parseDay(event.start);
+  const end = parseDay(event.end ?? event.start);
+  return {
+    ...event,
+    // display dates, e.g. "October 23–24" and "Oct 23–24"
+    date: formatDateRange(start, end, 'long'),
+    shortDate: formatDateRange(start, end, 'short'),
+  };
+}
+
+const events = data.map(formatEvent).sort((a, b) => a.start.localeCompare(b.start));
 
 export type RccEvent = (typeof events)[number];
 
@@ -334,12 +340,18 @@ export function getEventDays(event: RccEvent) {
 }
 
 export function isEventPast(event: RccEvent, now = new Date()) {
-  return getEventEndDate(event) < now;
+  return (event.end ?? event.start) < pacificToday(now);
+}
+
+// the first event (by start date) that has not ended yet in Pacific time; `getEventEndDate` uses the server's time
+// zone, so compare against this rather than `new Date()` when picking what's next
+export function nextUpcomingEvent<T extends RccEvent>(list: readonly T[], now = new Date()): T | undefined {
+  return [...list].sort((a, b) => a.start.localeCompare(b.start)).find((event) => !isEventPast(event, now));
 }
 
 // whole days from today until the event starts (0 = today, negative = already started)
 export function daysUntilEvent(event: RccEvent, now = new Date()) {
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const today = parseDay(pacificToday(now));
   return Math.round((getEventStartDay(event).getTime() - today.getTime()) / 86_400_000);
 }
 

@@ -1,8 +1,8 @@
 // home page sections
-import HeroWords from './(public)/home/components/HeroWords/HeroWords';
-import ResourcesSection from './(public)/home/components/ResourcesSection';
-import UpcomingEventsSection from './(public)/home/components/UpcomingEventsSection';
-import ProjectsEventsSection from './(public)/home/components/ProjectsEventsSection';
+import HeroWords from './home/components/HeroWords/HeroWords';
+import ResourcesSection from './home/components/ResourcesSection';
+import UpcomingEventsSection from './home/components/UpcomingEventsSection';
+import ProjectsEventsSection from './home/components/ProjectsEventsSection';
 
 // component imports
 import CompaniesSection from '@/components/CompaniesSection/CompaniesSection';

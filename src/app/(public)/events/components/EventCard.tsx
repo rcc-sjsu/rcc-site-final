@@ -36,7 +36,9 @@ export default function EventCard({ event }: { event: RccEvent }) {
               Tentative
             </span>
           )}
-          <CardTitle className="line-clamp-2 text-base font-semibold text-foreground">{event.title}</CardTitle>
+          <CardTitle className="line-clamp-2 text-base font-semibold text-foreground">
+            <h3>{event.title}</h3>
+          </CardTitle>
         </CardHeader>
 
         <CardContent className="flex flex-1 flex-col gap-1.5 pt-3 pb-4">

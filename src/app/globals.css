@@ -84,6 +84,35 @@
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
   --color-hover-accent: var(--hover-accent); /* new util. class */
+
+  /* officer workspace palette (see the "Officer workspace" block below) */
+  --color-ws-canvas: var(--ws-canvas);
+  --color-ws-sidebar: var(--ws-sidebar);
+  --color-ws-surface: var(--ws-surface);
+  --color-ws-subtle: var(--ws-subtle);
+  --color-ws-hover: var(--ws-hover);
+  --color-ws-selected: var(--ws-selected);
+  --color-ws-border: var(--ws-border);
+  --color-ws-border-strong: var(--ws-border-strong);
+  --color-ws-input-border: var(--ws-input-border);
+  --color-ws-text: var(--ws-text);
+  --color-ws-muted: var(--ws-muted);
+  --color-ws-icon: var(--ws-icon);
+  --color-ws-accent: var(--ws-accent);
+  --color-ws-accent-hover: var(--ws-accent-hover);
+  --color-ws-accent-subtle: var(--ws-accent-subtle);
+  --color-ws-focus: var(--ws-focus);
+  --color-ws-danger: var(--ws-danger);
+  --color-ws-danger-subtle: var(--ws-danger-subtle);
+  --color-ws-danger-border: var(--ws-danger-border);
+  --color-ws-success: var(--ws-success);
+  --color-ws-success-subtle: var(--ws-success-subtle);
+  --color-ws-success-border: var(--ws-success-border);
+  --color-ws-warning: var(--ws-warning);
+  --color-ws-warning-subtle: var(--ws-warning-subtle);
+  --color-ws-warning-border: var(--ws-warning-border);
+  --shadow-ws-raised: var(--ws-shadow-raised);
+  --shadow-ws-overlay: var(--ws-shadow-overlay);
 }
 
 /* header colors are registered so they can animate between the dark and light header (see header.module.css) */
@@ -406,5 +435,155 @@
   }
   to {
     scale: 1 1.1;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Officer workspace
+ * A quieter product UI layered on the RCC palette: neutral surfaces, 1px borders, one accent
+ * (brand violet), a restrained type scale (12 / 13 / 14 / 16 / 20px via text-xs, text-[13px],
+ * text-sm, text-base, text-xl) and a 4px spacing grid. Everything is scoped to [data-workspace]
+ * (the /officers + /dashboard shells; portaled dialogs and menus opt in with a data-workspace attribute)
+ * so the marketing site is untouched.
+ * ------------------------------------------------------------------------------------------- */
+:root {
+  --ws-canvas: #f4f5f8; /* page backdrop (auth screens, loading) */
+  --ws-sidebar: #f4f5f8;
+  --ws-surface: #ffffff;
+  --ws-subtle: #f8f9fb; /* toolbars, list headers, read-only fields */
+  --ws-hover: rgb(16 42 67 / 0.045);
+  --ws-selected: rgb(16 42 67 / 0.075);
+  --ws-border: #e3e7ed;
+  --ws-border-strong: #c9d0da; /* decorative dividers, secondary buttons */
+  --ws-input-border: #848f9e; /* form-control edges: 3.3:1 on surface, 3.1:1 on subtle */
+  --ws-text: #102a43;
+  --ws-muted: #52667a; /* 5.9:1 on surface, 5.4:1 on sidebar */
+  --ws-icon: #7d8a99; /* non-text, 3.5:1 on surface */
+  --ws-accent: #4a0090;
+  --ws-accent-hover: #3b0073;
+  --ws-accent-subtle: #f3edfc;
+  --ws-focus: #4a0090; /* 2px outline, 12:1 on surface */
+  --ws-danger: #b42318; /* red-700-ish: 6.6:1 on surface, 6.0:1 on danger-subtle, white text 6.6:1 */
+  --ws-danger-subtle: #fdf2f1;
+  --ws-danger-border: #f2c9c4;
+  --ws-success: #11713f;
+  --ws-success-subtle: #eef8f2;
+  --ws-success-border: #bfe2cd;
+  --ws-warning: #8a5300;
+  --ws-warning-subtle: #fdf7ea;
+  --ws-warning-border: #f0dcaa;
+  --ws-radius-sm: 6px; /* chips, kbd, menu items */
+  --ws-radius: 8px; /* controls */
+  --ws-radius-lg: 10px; /* panels, dialogs */
+  --ws-shadow-raised: 0 1px 2px rgb(16 42 67 / 0.05);
+  --ws-shadow-overlay: 0 16px 40px -12px rgb(16 42 67 / 0.28), 0 2px 6px rgb(16 42 67 / 0.08);
+  --ws-duration: 120ms;
+  --ws-sidebar-width: 15rem;
+  --ws-tap: 2.75rem; /* 44px touch target below the sm breakpoint */
+}
+
+@layer base {
+  /* keep focused elements clear of the floating Ask RCC button/pill */
+  html {
+    scroll-padding-bottom: 5rem;
+  }
+
+  /* the marketing site sets large default sizes on bare <p>/<a>; product surfaces inherit instead */
+  :where([data-workspace]) :is(p, a) {
+    font-size: inherit;
+  }
+}
+
+@layer components {
+  .ws-panel {
+    border: 1px solid var(--ws-border);
+    border-radius: var(--ws-radius-lg);
+    background: var(--ws-surface);
+    box-shadow: var(--ws-shadow-raised);
+    overflow: hidden;
+  }
+
+  .ws-kbd {
+    display: inline-flex;
+    min-width: 1.125rem;
+    height: 1.125rem;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--ws-border-strong);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    background: var(--ws-surface);
+    padding-inline: 0.25rem;
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--ws-muted);
+  }
+
+  /* inside a filled (primary) button */
+  .ws-kbd-inverse {
+    border-color: rgb(255 255 255 / 0.35);
+    background: rgb(255 255 255 / 0.12);
+    color: rgb(255 255 255 / 0.9);
+  }
+}
+
+/*
+ * Focus: one consistent, high-contrast indicator for keyboard users in product surfaces.
+ * Unlayered on purpose so it wins over component `outline-none` / translucent ring utilities.
+ */
+:where([data-workspace]) :focus-visible:not([role^='menuitem'], [tabindex='-1']) {
+  outline: 2px solid var(--ws-focus);
+  outline-offset: 2px;
+  --tw-ring-shadow: 0 0 #0000;
+}
+
+:where([data-workspace]) :is(input, textarea, select, [data-focus-inset]):focus-visible {
+  outline-offset: -2px;
+}
+
+/* menus inside the workspace: a neutral highlight instead of the marketing accent */
+:where([data-workspace]) [data-slot='dropdown-menu-item'] {
+  color: var(--ws-text);
+}
+
+:where([data-workspace]) [data-slot='dropdown-menu-item'] svg {
+  color: var(--ws-icon);
+}
+
+:where([data-workspace]) [data-slot='dropdown-menu-item']:is(:focus, [data-highlighted]) {
+  background: var(--ws-hover);
+  color: var(--ws-text);
+}
+
+:where([data-workspace]) [data-slot='dropdown-menu-item']:is(:focus, [data-highlighted]) * {
+  color: inherit;
+}
+
+:where([data-workspace]) [data-slot='dropdown-menu-item'][data-variant='destructive'],
+:where([data-workspace]) [data-slot='dropdown-menu-item'][data-variant='destructive'] svg {
+  color: var(--ws-danger);
+}
+
+:where([data-workspace]) [data-slot='dropdown-menu-item'][data-variant='destructive']:is(:focus, [data-highlighted]) {
+  background: var(--ws-danger-subtle);
+}
+
+/* quiet, fast feedback on repeated actions: no press-scale or arrow nudges, transitions capped at 120ms */
+:where([data-workspace]) [data-slot='button'] {
+  transition-duration: var(--ws-duration);
+  scale: none;
+}
+
+:where([data-workspace]) [data-slot='button'] > svg {
+  translate: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where([data-workspace]) * {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
   }
 }

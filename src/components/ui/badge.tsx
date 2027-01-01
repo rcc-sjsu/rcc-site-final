@@ -13,6 +13,13 @@ const badgeVariants = cva(
         accent: 'bg-accent text-accent-foreground',
         highlight: 'bg-highlight text-highlight-foreground',
         outline: 'border-border bg-background text-foreground',
+        // compact workspace status chips
+        'ws-neutral': 'h-5 rounded-[5px] border-ws-border bg-ws-subtle px-1.5 py-0 font-medium text-ws-muted',
+        'ws-accent': 'h-5 rounded-[5px] border-transparent bg-ws-accent-subtle px-1.5 py-0 font-medium text-ws-accent',
+        'ws-success':
+          'h-5 rounded-[5px] border-ws-success-border bg-ws-success-subtle px-1.5 py-0 font-medium text-ws-success',
+        'ws-warning':
+          'h-5 rounded-[5px] border-ws-warning-border bg-ws-warning-subtle px-1.5 py-0 font-medium text-ws-warning',
       },
     },
     defaultVariants: {

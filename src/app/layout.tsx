@@ -1,12 +1,6 @@
 import type { Metadata } from 'next';
-import Script from 'next/script';
-import { Analytics } from '@vercel/analytics/next';
 import { DotGothic16, Nunito_Sans, Space_Mono } from 'next/font/google';
 import './globals.css';
-import Header from '@/components/header/Header';
-import Footer from '@/components/footer/Footer';
-import AskRcc from '@/components/AskRcc/AskRcc';
-import SmoothScroll from '@/components/SmoothScroll';
 import styles from './page.module.css';
 import { cn } from '@/lib/utils';
 
@@ -65,19 +59,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={cn('font-sans', nunitoSans.variable)} suppressHydrationWarning>
-      <head>
-        <Script id="strip-extension-attributes" strategy="beforeInteractive">
-          {STRIP_EXTENSION_ATTRIBUTES}
-        </Script>
-      </head>
       <body suppressHydrationWarning className={cn(styles.container, dotGothic16.variable, spaceMono.variable)}>
-        <Header />
-        {/* All your page content will be rendered inside this main tag */}
-        <main className={styles.pageContent}>{children}</main>
-        <Footer />
-        <AskRcc />
-        <SmoothScroll />
-        <Analytics />
+        {/* The browser runs this script while parsing the initial HTML, before React hydrates. */}
+        <div hidden dangerouslySetInnerHTML={{ __html: `<script>${STRIP_EXTENSION_ATTRIBUTES}</script>` }} />
+        {children}
       </body>
     </html>
   );

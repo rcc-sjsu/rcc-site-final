@@ -40,7 +40,7 @@ export function EventQuickActions({ event, className }: { event: RccEvent; class
         href={getGoogleCalendarLink(event)}
         target="_blank"
         rel="noopener noreferrer"
-        aria-label={`Add ${event.title} to Google Calendar`}
+        aria-label={`Add ${event.title} to Google Calendar (opens in a new tab)`}
         title="Add to calendar"
         className="flex size-8 items-center justify-center rounded-full text-primary ring-1 ring-foreground/10 transition-colors outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
       >
@@ -51,7 +51,7 @@ export function EventQuickActions({ event, className }: { event: RccEvent; class
           href={event.rsvpURL}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={`RSVP for ${event.title}`}
+          aria-label={`RSVP for ${event.title} (opens in a new tab)`}
           className="flex h-8 items-center gap-1 rounded-full bg-primary pr-2.5 pl-3 text-xs font-semibold text-primary-foreground transition-colors outline-none hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           RSVP
