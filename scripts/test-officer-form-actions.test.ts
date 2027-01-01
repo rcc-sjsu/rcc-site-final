@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { validateOfficerDatabaseUrl } from '../lib/officers/db';
+import { validateOfficerDatabaseUrl, officerPoolConfig } from '../lib/officers/db';
 import { canChangeMemberRole, canEditListings, isProtectedAdminEmail } from '../lib/officers/email';
 import {
   listingValuesFromForm,
@@ -383,4 +383,25 @@ test('validates member access changes server-side', () => {
   assert.equal(message({ operation: 'set-role', email: 'admin@sjsu.edu', role: 'admin', expectedRole: 'admin' }), 'ok');
   assert.equal(message({ operation: 'revoke', email: 'member@sjsu.edu', expectedRole: 'editor' }), 'ok');
   assert.equal(message({ operation: 'revoke', email: 'member@sjsu.edu' }), 'Refresh the page and try again.');
+});
+
+test('remote pool TLS takes the CA from RCC_DATABASE_CA_CERT when no sslrootcert file is named', () => {
+  const remote = 'postgresql://rcc_officer_runtime.projref:pw@aws-0-us-west-1.pooler.supabase.com:5432/postgres';
+  const pem = '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----';
+  const inline = officerPoolConfig(`${remote}?sslmode=verify-full`, undefined, pem);
+  assert.deepEqual(inline.ssl, {
+    rejectUnauthorized: true,
+    ca: pem,
+    servername: 'aws-0-us-west-1.pooler.supabase.com',
+  });
+  assert.equal(inline.connectionString, remote);
+  // Vercel-style single-line values with escaped newlines.
+  const escaped = officerPoolConfig(`${remote}?sslmode=verify-full`, undefined, pem.replace(/\n/g, '\\n'));
+  assert.equal((escaped.ssl as { ca?: string }).ca, pem);
+  // A named file wins over the inline value.
+  const file = officerPoolConfig(`${remote}?sslmode=verify-full&sslrootcert=/ca.pem`, () => 'FILE', pem);
+  assert.equal((file.ssl as { ca?: string }).ca, 'FILE');
+  assert.throws(() => officerPoolConfig(`${remote}?sslmode=verify-full`, undefined, 'not a cert'), /PEM/);
+  // Still verify-full only, and never relaxed.
+  assert.throws(() => officerPoolConfig(`${remote}?sslmode=require`, undefined, pem), /verify-full/);
 });
