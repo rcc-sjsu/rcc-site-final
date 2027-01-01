@@ -1,4 +1,4 @@
-import { isAllowedOfficerAuthRequest, officerAuthPath } from './auth-policy';
+import { isAllowedOfficerAuthRequest, officerAuthPath, OfficerAuthConfigurationError } from './auth-policy';
 import { OfficerDatabaseConfigurationError } from './db';
 
 const privateHeaders = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' };
@@ -35,11 +35,14 @@ export function createOfficerAuthRoute(getHandler: () => (request: Request) => P
       for (const [key, value] of Object.entries(privateHeaders)) headers.set(key, value);
       return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
     } catch (error) {
-      if (error instanceof OfficerDatabaseConfigurationError) {
+      if (error instanceof OfficerDatabaseConfigurationError || error instanceof OfficerAuthConfigurationError) {
         console.error(error.message);
         return Response.json({ message: 'Officer sign-in is unavailable.' }, { status: 503, headers: privateHeaders });
       }
-      console.error('An officer authentication request failed.');
+      // Only a short error code (SQLSTATE, Node/TLS code) is logged: messages
+      // can carry private values.
+      const code = safeErrorCode(error);
+      console.error(`An officer authentication request failed${code ? ` (${code})` : ''}.`);
       return Response.json({ message: 'Officer sign-in is unavailable.' }, { status: 500, headers: privateHeaders });
     }
   };
@@ -47,4 +50,13 @@ export function createOfficerAuthRoute(getHandler: () => (request: Request) => P
 
 function redirect(location: string) {
   return new Response(null, { status: 303, headers: { ...privateHeaders, Location: location } });
+}
+
+function safeErrorCode(error: unknown): string | undefined {
+  for (let current = error, depth = 0; current && depth < 4; depth++) {
+    const code = (current as { code?: unknown }).code;
+    if (typeof code === 'string' && /^[A-Za-z0-9_]{2,40}$/.test(code)) return code;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return error instanceof Error && /^[A-Za-z]{2,40}$/.test(error.name) ? error.name : undefined;
 }
