@@ -5,6 +5,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool, type PoolConfig } from 'pg';
 import { isOfficerEmail, normalizeOfficerEmail } from './email';
 import { editors } from './schema';
+import { isSupabaseDatabaseHost, SUPABASE_ROOT_2021_CA } from './supabase-ca';
 
 export class OfficerDatabaseConfigurationError extends Error {}
 
@@ -86,17 +87,28 @@ export function validateOfficerDatabaseUrl(connectionString: string) {
  * unchanged (no TLS needed locally). Remote URIs lose their TLS query
  * parameters, which pg would otherwise parse and let override these options,
  * and get verified TLS explicitly: certificate chain, hostname (SNI), and the
- * CA from sslrootcert when one is named.
+ * CA: from sslrootcert, else RCC_DATABASE_CA_CERT, else the built-in Supabase
+ * root for Supabase hosts.
  */
 export function officerPoolConfig(
   connectionString: string,
-  readCertificate: (path: string) => string = (path) => readFileSync(path, 'utf8')
+  readCertificate: (path: string) => string = (path) => readFileSync(path, 'utf8'),
+  inlineCertificate: string | undefined = process.env.RCC_DATABASE_CA_CERT
 ): Pick<PoolConfig, 'connectionString' | 'ssl'> {
   const { uri, isLoopback } = parseOfficerDatabaseUrl(connectionString);
   if (isLoopback) return { connectionString };
 
   const rootCertPath = uri.searchParams.get('sslrootcert');
   let ca: string | undefined;
+  // Hosts without a filesystem for certificates (Vercel) pass the CA's PEM in
+  // RCC_DATABASE_CA_CERT instead; literal "\n" sequences are accepted too.
+  const inline = inlineCertificate?.trim().replace(/\\n/g, '\n');
+  if (!rootCertPath && inline) {
+    if (!inline.includes('-----BEGIN CERTIFICATE-----')) {
+      throw new OfficerDatabaseConfigurationError('RCC_DATABASE_CA_CERT must be a PEM certificate.');
+    }
+    ca = inline;
+  }
   if (rootCertPath) {
     try {
       ca = readCertificate(rootCertPath);
@@ -107,6 +119,8 @@ export function officerPoolConfig(
   for (const key of TLS_PARAMS) uri.searchParams.delete(key);
 
   const hostname = uri.hostname.replace(/^\[(.+)\]$/, '$1');
+  // Supabase hosts need no configured CA: its public root is built in.
+  if (!ca && isSupabaseDatabaseHost(hostname)) ca = SUPABASE_ROOT_2021_CA;
   return {
     connectionString: uri.toString(),
     ssl: {
