@@ -1,82 +1,63 @@
 'use client';
 
-import Image from 'next/image';
-import { useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { ArrowRightIcon, ClockIcon, MapPinIcon, UsersIcon } from 'lucide-react';
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import type { RccEvent } from '../data/Events';
+import EventCover from './EventCover';
+import EventDetailsDialog from './EventDetailsDialog';
+import { EventDetail, EventQuickActions } from './EventDetail';
 
-interface Event {
-  id: number;
-  title: string;
-  date: string;
-  time: string;
-  location: string;
-  formURL: string;
-  imageURL: string;
-}
-
-export default function EventCard({ event }: { event: Event }) {
-  const [open, setOpen] = useState(false);
-
+export default function EventCard({ event }: { event: RccEvent }) {
   return (
-    <>
-      {/* Card */}
-      <div
-        onClick={() => setOpen(true)}
-        className="cursor-pointer rounded-xl overflow-hidden bg-white border border-[var(--color-brand-lavender)] shadow-sm hover:shadow-[0_4px_20px_rgba(196,186,234,0.5)] hover:scale-[1.02] transition-all duration-200"
-      >
-        {/* Image */}
-        <div className="relative h-48 w-full">
-          {event.imageURL ? (
-            <Image src={event.imageURL} alt={event.title} fill className="object-cover" />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center bg-[var(--color-brand-pale-blue)]">
-              <span className="text-[var(--color-brand-dark-lavender)] text-sm">No Image</span>
-            </div>
-          )}
-        </div>
+    // the whole card opens the details popup via a transparent button underneath it: the card ignores pointer events
+    // so clicks fall through, except on the calendar/RSVP links
+    <div className="group relative h-full">
+      <EventDetailsDialog
+        event={event}
+        trigger={
+          <button
+            type="button"
+            data-card-trigger=""
+            aria-label={`${event.title}: view details`}
+            className="absolute inset-0 rounded-xl outline-none"
+          />
+        }
+      />
+      <Card className="pointer-events-none relative h-full gap-0 py-0 group-has-[[data-card-trigger]:focus-visible]:ring-3 group-has-[[data-card-trigger]:focus-visible]:ring-ring/50 transition-all duration-200 group-hover:-translate-y-1 group-hover:shadow-lg group-hover:shadow-rcc-violet/10 group-hover:ring-primary/30 motion-reduce:group-hover:translate-y-0">
+        <EventCover
+          event={event}
+          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+          className="aspect-[16/10] w-full"
+        />
 
-        {/* Text */}
-        <div className="p-4">
-          <p className="text-xs text-[var(--color-brand-dull-periwinkle)] mb-1">{event.date}</p>
-          <h3 className="font-semibold text-gray-800 mb-1">{event.title}</h3>
-          <div className="space-y-1 text-sm text-gray-500">
-            <p>
-              <span className="font-medium text-gray-700">Time:</span> {event.time}
-            </p>
-            <p>
-              <span className="font-medium text-gray-700">Location:</span> {event.location}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Modal */}
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-xl">{event.title}</DialogTitle>
-            <DialogDescription className="text-[var(--color-brand-dull-periwinkle)]">{event.date}</DialogDescription>
-          </DialogHeader>
-          <div className="-mx-4 no-scrollbar max-h-[50vh] space-y-2 overflow-y-auto px-4 text-base text-gray-600">
-            <p>
-              <span className="font-semibold text-gray-800">Time:</span> {event.time}
-            </p>
-            <p>
-              <span className="font-semibold text-gray-800">Location:</span> {event.location}
-            </p>
-          </div>
-          {event.formURL && (
-            <a
-              href={event.formURL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-block mt-2 px-4 py-2 text-sm text-white rounded-md bg-[var(--color-brand-indigo)] hover:bg-[var(--color-brand-dark-pastel-purple)] transition-colors"
-            >
-              Sign Up →
-            </a>
+        <CardHeader className="gap-2 pt-4">
+          {event.tentative && (
+            <span className="w-fit rounded-full bg-muted px-2 py-0.5 font-mono text-[11px] tracking-wide text-muted-foreground uppercase">
+              Tentative
+            </span>
           )}
-        </DialogContent>
-      </Dialog>
-    </>
+          <CardTitle className="line-clamp-2 text-base font-semibold text-foreground">
+            <h3>{event.title}</h3>
+          </CardTitle>
+        </CardHeader>
+
+        <CardContent className="flex flex-1 flex-col gap-1.5 pt-3 pb-4">
+          <EventDetail icon={ClockIcon}>{event.time ?? 'Time TBA'}</EventDetail>
+          <EventDetail icon={MapPinIcon}>{event.location ?? 'Location TBA'}</EventDetail>
+          {event.partners && <EventDetail icon={UsersIcon}>With {event.partners}</EventDetail>}
+        </CardContent>
+
+        <CardFooter className="justify-between gap-3 border-t bg-transparent py-2.5 text-sm font-medium text-primary">
+          <span className="flex items-center gap-1.5">
+            View details
+            <ArrowRightIcon
+              className="size-4 transition-transform group-hover:translate-x-0.5 motion-reduce:group-hover:translate-x-0"
+              aria-hidden
+            />
+          </span>
+          <EventQuickActions event={event} />
+        </CardFooter>
+      </Card>
+    </div>
   );
 }

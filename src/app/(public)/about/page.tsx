@@ -1,27 +1,26 @@
-// component imports
+import PageHero from '@/components/PageHero';
+import heroImage from '@/public/about/who-are-we-tabling.jpeg';
 import CoolQuote from '@/components/CoolQuote/CoolQuote';
 import WhatIsRCC from './components/WhatIsRCC';
 import OurStory from './components/OurStory';
 import GetInvolved from './components/GetInvolved';
 import WhatDoWeDo from './components/WhatDoWeDo';
-import styles from './aboutpage.module.css';
 
 export default function About() {
   return (
-    <div className={styles.container}>
-      {/* Founder Quote Section */}
+    <div style={{ overflow: 'clip' }}>
+      <PageHero
+        image={heroImage}
+        badge="About RCC"
+        title="Technology that serves"
+        accent="people first."
+        description="The Responsible Computing Club at SJSU explores ethical design, sustainability, and accessibility in tech through workshops, speaker events, and social meetups."
+      />
+
       <CoolQuote />
-
-      {/* What is RCC Section */}
       <WhatIsRCC />
-
-      {/* Our Story Section */}
       <OurStory />
-
-      {/* What Do We Do Section */}
       <WhatDoWeDo />
-
-      {/* Get Involved Section */}
       <GetInvolved />
     </div>
   );

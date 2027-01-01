@@ -1,0 +1,60 @@
+.form,
+.fields {
+  display: grid;
+  gap: 0.875rem;
+}
+
+.form {
+  margin-block: 0.5rem 0;
+}
+
+.form label,
+.fields label {
+  display: grid;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.fields textarea {
+  min-height: 6.5rem;
+}
+
+.success,
+.error {
+  border-radius: 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.success {
+  color: var(--foreground);
+}
+
+.error {
+  color: var(--destructive);
+}
+
+.workspace {
+  display: grid;
+  min-height: 100svh;
+  background: color-mix(in srgb, var(--muted) 45%, var(--background));
+}
+
+.notice {
+  gap: 0.75rem;
+  padding: 1.5rem;
+}
+
+@media (min-width: 48rem) {
+  .workspace {
+    grid-template-columns: 14.5rem minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 64rem) {
+  .workspace {
+    grid-template-columns: 15.5rem minmax(0, 1fr);
+  }
+}
