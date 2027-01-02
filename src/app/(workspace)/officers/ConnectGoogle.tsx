@@ -1,5 +1,6 @@
 'use client';
 
+import { dashboardPath } from '@/lib/officers/dashboard-url';
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { FcGoogle } from 'react-icons/fc';
@@ -9,8 +10,8 @@ import { officerAuthClient } from './AuthClient';
 import ReauthAlert from './ReauthAlert';
 
 export default function ConnectGoogle({
-  callbackURL = '/dashboard?view=account&connected=google',
-  errorCallbackURL = '/dashboard?view=account&accountError=1',
+  callbackURL = dashboardPath('?view=account&connected=google'),
+  errorCallbackURL = dashboardPath('?view=account&accountError=1'),
   label = 'Connect Google',
   block = false,
 }: {

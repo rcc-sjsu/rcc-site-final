@@ -1,3 +1,4 @@
+import { dashboardPath } from '@/lib/officers/dashboard-url';
 import type { DashboardListing } from '@/lib/officers/listings';
 
 export type StatusLabel = 'Published' | 'Draft' | 'Past' | 'Closed';
@@ -22,8 +23,8 @@ export function listingStatus(
 
 /** Dashboard URL of a listing's page (`new` for a listing not created yet). */
 export const listingHref = (kind: DashboardListing['kind'], id: number | 'new') =>
-  `/dashboard/${kind === 'event' ? 'events' : 'opportunities'}/${id}`;
+  dashboardPath(`/${kind === 'event' ? 'events' : 'opportunities'}/${id}`);
 
 /** The list a listing belongs to. */
 export const listingsHref = (kind: DashboardListing['kind']) =>
-  kind === 'event' ? '/dashboard' : '/dashboard?view=opportunities';
+  kind === 'event' ? dashboardPath() : dashboardPath('?view=opportunities');

@@ -7,7 +7,6 @@ import { ArrowRightIcon, Menu, X } from 'lucide-react';
 import { NavigationMenu } from '@base-ui/react/navigation-menu';
 import { cn } from '@/lib/utils';
 
-import OfficerMenu from './OfficerMenu';
 import style from './header.module.css';
 import { usePathname } from 'next/navigation';
 
@@ -148,8 +147,6 @@ export default function Header() {
             className="size-3.5 transition-transform duration-300 ease-cta group-hover/cta:translate-x-0.5"
           />
         </Link>
-
-        <OfficerMenu />
 
         {/* Mobile Nav */}
         <button

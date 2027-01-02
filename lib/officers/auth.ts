@@ -1,3 +1,4 @@
+import { dashboardOrigin, dashboardPath } from './dashboard-url';
 import { betterAuth } from 'better-auth/minimal';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { magicLink } from 'better-auth/plugins';
@@ -74,7 +75,13 @@ function safeHttpsOrigin(raw: string | undefined) {
 }
 
 function createOfficerAuth() {
-  const { baseURL, secret } = officerAuthConfig(process.env);
+  // Better Auth runs on the dashboard's host: BETTER_AUTH_URL defaults to it (NEXT_PUBLIC_RCC_DASHBOARD_URL)
+  const { baseURL, secret } = officerAuthConfig({
+    ...process.env,
+    BETTER_AUTH_URL: process.env.BETTER_AUTH_URL || dashboardOrigin || undefined,
+  });
+  if (dashboardOrigin && new URL(baseURL).origin !== dashboardOrigin)
+    console.warn('BETTER_AUTH_URL differs from the dashboard URL: sign-in only works on the dashboard host.');
   // Public origin for email images and links to the sign-in page. Defaults to
   // the app URL; set it when testing from localhost so images load in inboxes.
   const emailSiteUrl = safeHttpsOrigin(process.env.RCC_EMAIL_SITE_URL) ?? baseURL;
@@ -189,7 +196,7 @@ function createOfficerAuth() {
       sendResetPassword: async ({ user, token }) => {
         // Only the email and browser see the raw token. Fragments are omitted
         // from requests to the server; redemption uses the POST body.
-        const link = new URL('/dashboard/sign-in?reset=1', baseURL);
+        const link = new URL(dashboardPath('/sign-in?reset=1'), baseURL);
         link.hash = new URLSearchParams({ token }).toString();
         await queueOfficerAuthEmail({
           email: user.email,
@@ -247,7 +254,7 @@ function createOfficerAuth() {
     logger: { disabled: true },
     // OAuth failures without an errorCallbackURL land on the sign-in page,
     // not Better Auth's built-in /error page (which is not allowlisted).
-    onAPIError: { throw: true, errorURL: new URL('/dashboard/sign-in', baseURL).href },
+    onAPIError: { throw: true, errorURL: new URL(dashboardPath('/sign-in'), baseURL).href },
     plugins: [
       magicLink({
         expiresIn: SETUP_LINK_TTL_SECONDS,
@@ -260,7 +267,7 @@ function createOfficerAuth() {
           // never send to a server: mail scanners that fetch the link can't
           // consume it, and it stays out of request logs. The page redeems
           // it only when the officer clicks (a same-origin server action).
-          const link = new URL('/dashboard/setup-link', baseURL);
+          const link = new URL(dashboardPath('/setup-link'), baseURL);
           link.hash = new URLSearchParams({ token }).toString();
 
           await queueOfficerAuthEmail({

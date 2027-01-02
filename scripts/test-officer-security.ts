@@ -93,9 +93,9 @@ async function runCrossInstanceWorker() {
   const { POST } = await import('../src/app/api/auth/[...all]/route');
   const body =
     endpoint === 'sign-in/magic-link'
-      ? { email, callbackURL: '/dashboard/set-password' }
+      ? { email, callbackURL: '/set-password' }
       : endpoint === 'request-password-reset'
-        ? { email, redirectTo: '/dashboard/sign-in?reset=1' }
+        ? { email, redirectTo: '/sign-in?reset=1' }
         : { email };
 
   const res = await POST(
@@ -684,8 +684,8 @@ async function main() {
           },
           body: JSON.stringify({
             provider: 'google',
-            callbackURL: '/dashboard',
-            errorCallbackURL: '/dashboard/sign-in',
+            callbackURL: '/',
+            errorCallbackURL: '/sign-in',
             disableRedirect: true,
           }),
         })
@@ -764,7 +764,7 @@ async function main() {
       email_verified: true,
       sub: 'sub-personal',
     });
-    assert.equal(personalCb.headers.get('location'), '/dashboard', 'invited personal Google account signs in');
+    assert.equal(personalCb.headers.get('location'), '/', 'invited personal Google account signs in');
     const unverifiedPersonalCb = await runGoogleOAuthFlow({
       email: 'friend.officer@gmail.com',
       email_verified: false,
@@ -795,7 +795,7 @@ async function main() {
       sub: 'sub-editor1',
       name: 'Editor One',
     });
-    assert.equal(validCampusCb.headers.get('location'), '/dashboard');
+    assert.equal(validCampusCb.headers.get('location'), '/');
     const editor1Cookie = validCampusCb.headers
       .getSetCookie()
       .map((c) => c.split(';')[0])
@@ -859,7 +859,7 @@ async function main() {
       sub: 'sub-rcc-gmail',
       name: 'RCC Shared',
     });
-    assert.equal(invitedGmailCb.headers.get('location'), '/dashboard');
+    assert.equal(invitedGmailCb.headers.get('location'), '/');
 
     // Unverified local officer account must not sign in or implicitly link via Google OAuth
     await changeEditorAccess('admin@sjsu.edu', 'unverified-local@sjsu.edu', 'invite');
@@ -901,7 +901,7 @@ async function main() {
       new Request(`${APP_ORIGIN}/api/auth/sign-in/magic-link`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Origin: APP_ORIGIN, 'x-real-ip': '198.51.100.20' },
-        body: JSON.stringify({ email: 'not-invited@sjsu.edu', callbackURL: '/dashboard/set-password' }),
+        body: JSON.stringify({ email: 'not-invited@sjsu.edu', callbackURL: '/set-password' }),
       })
     );
     assert.equal(uninvitedMagic.status, 200);
@@ -913,21 +913,21 @@ async function main() {
         new Request(`${APP_ORIGIN}/api/auth/sign-in/magic-link`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Origin: APP_ORIGIN, 'x-real-ip': '198.51.100.21' },
-          body: JSON.stringify({ email: 'Setup-User@SJSU.EDU', callbackURL: '/dashboard/set-password' }),
+          body: JSON.stringify({ email: 'Setup-User@SJSU.EDU', callbackURL: '/set-password' }),
         })
       ),
       callAuth(
         new Request(`${APP_ORIGIN}/api/auth/sign-in/magic-link`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Origin: APP_ORIGIN, 'x-real-ip': '198.51.100.22' },
-          body: JSON.stringify({ email: 'setup-user@sjsu.edu', callbackURL: '/dashboard/set-password' }),
+          body: JSON.stringify({ email: 'setup-user@sjsu.edu', callbackURL: '/set-password' }),
         })
       ),
       callAuth(
         new Request(`${APP_ORIGIN}/api/auth/sign-in/magic-link`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Origin: APP_ORIGIN, 'x-real-ip': '198.51.100.23' },
-          body: JSON.stringify({ email: 'SETUP-USER@sjsu.edu', callbackURL: '/dashboard/set-password' }),
+          body: JSON.stringify({ email: 'SETUP-USER@sjsu.edu', callbackURL: '/set-password' }),
         })
       ),
     ]);
@@ -1010,7 +1010,7 @@ async function main() {
       new Request(`${APP_ORIGIN}/api/auth/magic-link/verify?token=anything`, { method: 'GET' })
     );
     assert.equal(legacyMagic.status, 303);
-    assert.equal(legacyMagic.headers.get('location'), '/dashboard/sign-in?error=LINK_REPLACED');
+    assert.equal(legacyMagic.headers.get('location'), '/sign-in?error=LINK_REPLACED');
     assert.equal(legacyMagic.headers.get('set-cookie'), null);
 
     // Cross-instance verification: two independent Better Auth OS processes sharing Postgres
@@ -1048,7 +1048,7 @@ async function main() {
       new Request(`${APP_ORIGIN}/api/auth/request-password-reset`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Origin: APP_ORIGIN, 'x-real-ip': '198.51.100.207' },
-        body: JSON.stringify({ email: 'WORKER-RESET@sjsu.edu', redirectTo: '/dashboard/sign-in?reset=1' }),
+        body: JSON.stringify({ email: 'WORKER-RESET@sjsu.edu', redirectTo: '/sign-in?reset=1' }),
       })
     );
     assert.equal(repeatedResetDiffIp.status, 200);
@@ -1062,14 +1062,14 @@ async function main() {
         secret: TEST_SECRET,
         kind: 'setup',
         siteUrl: APP_ORIGIN,
-        url: `${APP_ORIGIN}/dashboard/sign-in`,
+        url: `${APP_ORIGIN}/sign-in`,
       }),
       queueOfficerAuthEmail({
         email: 'setup-user@sjsu.edu',
         secret: TEST_SECRET,
         kind: 'reset',
         siteUrl: APP_ORIGIN,
-        url: `${APP_ORIGIN}/dashboard/sign-in`,
+        url: `${APP_ORIGIN}/sign-in`,
       }),
     ]);
     assert.equal(sentEmails.length, 1, 'cooldown must hold across independent callers/flows');
@@ -1105,7 +1105,7 @@ async function main() {
         new Request(`${APP_ORIGIN}/api/auth/request-password-reset`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Origin: APP_ORIGIN, 'x-real-ip': '198.51.100.40' },
-          body: JSON.stringify({ email: `unknown-${i}@sjsu.edu`, redirectTo: '/dashboard/sign-in?reset=1' }),
+          body: JSON.stringify({ email: `unknown-${i}@sjsu.edu`, redirectTo: '/sign-in?reset=1' }),
         })
       );
       assert.equal(r.status, 200);
@@ -1114,7 +1114,7 @@ async function main() {
       new Request(`${APP_ORIGIN}/api/auth/request-password-reset`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Origin: APP_ORIGIN, 'x-real-ip': '198.51.100.40' },
-        body: JSON.stringify({ email: 'unknown-4@sjsu.edu', redirectTo: '/dashboard/sign-in?reset=1' }),
+        body: JSON.stringify({ email: 'unknown-4@sjsu.edu', redirectTo: '/sign-in?reset=1' }),
       })
     );
     assert.equal(ipLimitedReset.status, 429, '4th request from same IP must hit Better Auth IP rate limit');
@@ -1124,7 +1124,7 @@ async function main() {
       new Request(`${APP_ORIGIN}/api/auth/request-password-reset`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Origin: APP_ORIGIN, 'x-real-ip': '198.51.100.41' },
-        body: JSON.stringify({ email: 'unknown-4@sjsu.edu', redirectTo: '/dashboard/sign-in?reset=1' }),
+        body: JSON.stringify({ email: 'unknown-4@sjsu.edu', redirectTo: '/sign-in?reset=1' }),
       })
     );
     assert.equal(diffIpReset.status, 200);
@@ -1171,7 +1171,7 @@ async function main() {
       { email: 'reset-user@sjsu.edu', email_verified: true, hd: 'sjsu.edu', sub: 'sub-reset-user' },
       { linkCookie: resetUserSessionCookie }
     );
-    assert.equal(matchLinkCb.headers.get('location'), '/dashboard');
+    assert.equal(matchLinkCb.headers.get('location'), '/');
 
     // Request password reset
     const emailsBeforeReset = sentEmails.length;
@@ -1179,7 +1179,7 @@ async function main() {
       new Request(`${APP_ORIGIN}/api/auth/request-password-reset`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Origin: APP_ORIGIN, 'x-real-ip': '198.51.100.51' },
-        body: JSON.stringify({ email: 'reset-user@sjsu.edu', redirectTo: '/dashboard/sign-in?reset=1' }),
+        body: JSON.stringify({ email: 'reset-user@sjsu.edu', redirectTo: '/sign-in?reset=1' }),
       })
     );
     assert.equal(reqReset.status, 200);
@@ -1189,7 +1189,7 @@ async function main() {
     const urlLine = resetEmail.text.match(/https?:\/\/\S+/)?.[0];
     assert.ok(urlLine, 'reset email must contain URL');
     const resetUrl = new URL(urlLine);
-    assert.equal(resetUrl.pathname, '/dashboard/sign-in');
+    assert.equal(resetUrl.pathname, '/sign-in');
     assert.equal(resetUrl.searchParams.get('reset'), '1');
     assert.equal(resetUrl.searchParams.get('token'), null, 'token must NOT be in query string');
     const rawToken = new URLSearchParams(resetUrl.hash.slice(1)).get('token');
@@ -1211,17 +1211,17 @@ async function main() {
 
     // Legacy GET /api/auth/reset-password/:token denied with no-store & no-referrer
     const legacyGetRoute = await callAuth(
-      new Request(`${APP_ORIGIN}/api/auth/reset-password/${rawToken}?callbackURL=/dashboard/sign-in`, {
+      new Request(`${APP_ORIGIN}/api/auth/reset-password/${rawToken}?callbackURL=/sign-in`, {
         method: 'GET',
       })
     );
     assert.equal(legacyGetRoute.status, 303);
-    assert.equal(legacyGetRoute.headers.get('location'), '/dashboard/sign-in?error=INVALID_TOKEN');
+    assert.equal(legacyGetRoute.headers.get('location'), '/sign-in?error=INVALID_TOKEN');
     assert.equal(legacyGetRoute.headers.get('cache-control'), 'no-store');
     assert.equal(legacyGetRoute.headers.get('referrer-policy'), 'no-referrer');
 
     const directHandlerLegacyGet = await getOfficerAuth().handler(
-      new Request(`${APP_ORIGIN}/api/auth/reset-password/${rawToken}?callbackURL=/dashboard/sign-in`, { method: 'GET' })
+      new Request(`${APP_ORIGIN}/api/auth/reset-password/${rawToken}?callbackURL=/sign-in`, { method: 'GET' })
     );
     assert.equal(directHandlerLegacyGet.status, 400);
 
@@ -1349,7 +1349,7 @@ async function main() {
       new Request(`${APP_ORIGIN}/api/auth/request-password-reset`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Origin: APP_ORIGIN, 'x-real-ip': '198.51.100.72' },
-        body: JSON.stringify({ email: 'reset-user@sjsu.edu', redirectTo: '/dashboard/sign-in?reset=1' }),
+        body: JSON.stringify({ email: 'reset-user@sjsu.edu', redirectTo: '/sign-in?reset=1' }),
       })
     );
     assert.equal(reqExpired.status, 200);

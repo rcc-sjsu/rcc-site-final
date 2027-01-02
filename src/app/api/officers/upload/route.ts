@@ -1,3 +1,4 @@
+import { dashboardOrigin } from '@/lib/officers/dashboard-url';
 import { readBodyWithLimit } from '@/lib/request-body';
 import { NextResponse, type NextRequest } from 'next/server';
 import { getOfficerAccess } from '@/lib/officers/access';
@@ -24,7 +25,13 @@ function json(body: Record<string, string>, status: number) {
 
 /** Same-origin, signed-in editor or admin, with uploads configured; or the error response. */
 async function authorizeUpload(request: NextRequest) {
-  if (!isSameOriginUpload(request.headers, [request.nextUrl.origin, process.env.BETTER_AUTH_URL])) {
+  if (
+    !isSameOriginUpload(request.headers, [
+      request.nextUrl.origin,
+      process.env.BETTER_AUTH_URL,
+      dashboardOrigin ?? undefined,
+    ])
+  ) {
     return json({ error: 'Invalid request origin.' }, 403);
   }
 

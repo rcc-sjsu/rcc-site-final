@@ -1,3 +1,4 @@
+import { siteHref } from '@/lib/officers/dashboard-url';
 import Image from 'next/image';
 import { ArrowLeft } from 'lucide-react';
 import { LinkButton } from '@/components/ui/button';
@@ -6,7 +7,7 @@ import { LinkButton } from '@/components/ui/button';
 export default function AuthShell({
   title,
   description,
-  back = { href: '/', label: 'Website home' },
+  back = { href: siteHref('/'), label: 'Website home' },
   headerAction,
   icon,
   footer,

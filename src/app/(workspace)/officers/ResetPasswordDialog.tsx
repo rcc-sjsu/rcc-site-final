@@ -1,5 +1,6 @@
 'use client';
 
+import { dashboardPath } from '@/lib/officers/dashboard-url';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Loader2, Mail } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -93,8 +94,8 @@ export default function ResetPasswordDialog({ email, emailDelivery }: { email: s
       }
       resetState();
       setOpen(false);
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load drops cached workspace data after an auth change
-      window.location.assign('/dashboard?view=account&updated=password');
+      // a full load drops cached workspace data after an auth change
+      window.location.assign(dashboardPath('?view=account&updated=password'));
     } catch {
       setFeedback({ tone: 'error', text: 'Could not update your password. Try again.' });
     } finally {
@@ -108,7 +109,7 @@ export default function ResetPasswordDialog({ email, emailDelivery }: { email: s
     try {
       const { error } = await officerAuthClient.requestPasswordReset({
         email,
-        redirectTo: '/dashboard/sign-in?reset=1',
+        redirectTo: dashboardPath('/sign-in?reset=1'),
       });
       if (error) setFeedback({ tone: 'error', text: error.message ?? 'Could not send a reset link.' });
       else toast.success('Check your inbox for a password reset link.');

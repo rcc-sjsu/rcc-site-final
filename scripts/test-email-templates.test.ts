@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { renderOfficerEmail } from '../lib/officers/email-templates';
 
-const url = 'https://rcc.example/dashboard/setup-link#token=abc"><script>x</script>';
+const url = 'https://dashboard.rcc.example/setup-link#token=abc"><script>x</script>';
 
 test('every officer email has a subject, html and text part with the action link', () => {
   for (const kind of ['invite', 'setup', 'reset', 'verify'] as const) {
@@ -17,7 +17,8 @@ test('every officer email has a subject, html and text part with the action link
       preview.html.includes('https://rcc.example/email/header.jpg'),
       `${kind}: previews load images from the site`
     );
-    assert.ok(m.html.includes('https://rcc.example/dashboard/sign-in'));
+    // the sign-in link goes to the dashboard's host (its dev default here)
+    assert.ok(m.html.includes('http://dashboard.localhost:3000/sign-in'), `${kind}: sign-in link`);
   }
 });
 

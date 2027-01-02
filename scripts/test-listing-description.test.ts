@@ -49,8 +49,8 @@ test('listingStatus: drafts, live listings and ones whose last day has passed', 
 });
 
 test('listing page links', () => {
-  assert.equal(listingHref('event', 12), '/dashboard/events/12');
-  assert.equal(listingHref('opportunity', 'new'), '/dashboard/opportunities/new');
-  assert.equal(listingsHref('event'), '/dashboard');
-  assert.equal(listingsHref('opportunity'), '/dashboard?view=opportunities');
+  assert.equal(listingHref('event', 12), '/events/12');
+  assert.equal(listingHref('opportunity', 'new'), '/opportunities/new');
+  assert.equal(listingsHref('event'), '/');
+  assert.equal(listingsHref('opportunity'), '/?view=opportunities');
 });

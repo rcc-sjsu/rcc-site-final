@@ -1,5 +1,6 @@
 'use client';
 
+import { dashboardPath } from '@/lib/officers/dashboard-url';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronsUpDown, LogOut, Settings } from 'lucide-react';
@@ -44,8 +45,8 @@ export default function AccountMenu({
     try {
       const { error } = await officerAuthClient.signOut();
       if (!error) {
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load drops cached workspace data after an auth change
-        window.location.assign('/dashboard/sign-in');
+        // a full load drops cached workspace data after an auth change
+        window.location.assign(dashboardPath('/sign-in'));
         return;
       }
     } catch {}
@@ -91,7 +92,7 @@ export default function AccountMenu({
           <DropdownMenuSeparator />
           <DropdownMenuItem
             className="min-h-11 text-[13px] sm:min-h-8"
-            onClick={() => router.push('/dashboard?view=account')}
+            onClick={() => router.push(dashboardPath('?view=account'))}
           >
             <Settings aria-hidden />
             Account settings

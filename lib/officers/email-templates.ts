@@ -1,3 +1,4 @@
+import { dashboardOrigin } from './dashboard-url';
 import type { OfficerRole } from './email';
 import { EMAIL_IMAGES } from './email-assets';
 
@@ -149,7 +150,8 @@ export function renderOfficerEmail({
   const origin = new URL(siteUrl).origin;
   const image = (name: 'header' | 'meadow') =>
     images === 'inline' ? `cid:${EMAIL_IMAGES[name].contentId}` : `${escapeHtml(origin)}/email/${name}.jpg`;
-  const signIn = `${origin}/dashboard/sign-in`;
+  // the dashboard's own host (NEXT_PUBLIC_RCC_DASHBOARD_URL)
+  const signIn = new URL('/sign-in', dashboardOrigin ?? origin).href;
   const href = escapeHtml(url);
 
   const text = [

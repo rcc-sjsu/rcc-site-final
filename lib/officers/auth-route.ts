@@ -1,3 +1,4 @@
+import { dashboardPath } from './dashboard-url';
 import { isAllowedOfficerAuthRequest, officerAuthPath, OfficerAuthConfigurationError } from './auth-policy';
 import { OfficerDatabaseConfigurationError } from './db';
 
@@ -15,10 +16,10 @@ export function createOfficerAuthRoute(getHandler: () => (request: Request) => P
     // (reset, by migration) or have expired (setup links last 15 minutes);
     // send the officer to request a new one without touching the token.
     if (request.method === 'GET' && path?.startsWith('/reset-password/')) {
-      return redirect('/dashboard/sign-in?error=INVALID_TOKEN');
+      return redirect(dashboardPath('/sign-in?error=INVALID_TOKEN'));
     }
     if (request.method === 'GET' && path === '/magic-link/verify') {
-      return redirect('/dashboard/sign-in?error=LINK_REPLACED');
+      return redirect(dashboardPath('/sign-in?error=LINK_REPLACED'));
     }
 
     if (!isAllowedOfficerAuthRequest(request.method, request.url)) {

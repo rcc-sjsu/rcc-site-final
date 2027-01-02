@@ -446,7 +446,7 @@
  * A quieter product UI layered on the RCC palette: neutral surfaces, 1px borders, one accent
  * (brand violet), a restrained type scale (12 / 13 / 14 / 16 / 20px via text-xs, text-[13px],
  * text-sm, text-base, text-xl) and a 4px spacing grid. Everything is scoped to [data-workspace]
- * (the /officers + /dashboard shells; portaled dialogs and menus opt in with a data-workspace attribute)
+ * (the dashboard shells; portaled dialogs and menus opt in with a data-workspace attribute)
  * so the marketing site is untouched.
  * ------------------------------------------------------------------------------------------- */
 :root {

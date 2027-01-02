@@ -1,13 +1,12 @@
 import type { NextConfig } from 'next';
+import { dashboardOrigin } from './lib/officers/dashboard-url';
 import { supabaseImageRemotePatterns } from './lib/supabase/image-hosts';
+
+// The officer dashboard's own host (NEXT_PUBLIC_RCC_DASHBOARD_URL): every path there is a private dashboard page.
+const dashboardHost = dashboardOrigin ? new URL(dashboardOrigin).hostname : null;
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  // The officer pages moved from /officers to /dashboard; links in emails that
-  // were already sent keep working (the browser carries the #token along).
-  async redirects() {
-    return [{ source: '/officers/:path*', destination: '/dashboard/:path*', permanent: false }];
-  },
   async headers() {
     return [
       {
@@ -24,17 +23,21 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: '/officers/:path*',
-        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
-      },
-      {
-        source: '/dashboard/:path*',
-        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
-      },
-      {
         source: '/api/auth/:path*',
         headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
       },
+      ...(dashboardHost
+        ? [
+            {
+              source: '/:path*',
+              has: [{ type: 'host' as const, value: dashboardHost }],
+              headers: [
+                { key: 'Referrer-Policy', value: 'no-referrer' },
+                { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+              ],
+            },
+          ]
+        : []),
     ];
   },
   images: {

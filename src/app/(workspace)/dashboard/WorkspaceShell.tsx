@@ -1,3 +1,4 @@
+import { dashboardPath } from '@/lib/officers/dashboard-url';
 import { Suspense } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -43,7 +44,7 @@ export default function WorkspaceShell({
       {/* phones and small tablets: one sticky 56px bar; the sidebar opens as a drawer */}
       <div className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-ws-border bg-ws-surface/95 px-1.5 backdrop-blur-sm md:hidden">
         <MobileNav>{nav}</MobileNav>
-        <Link href="/dashboard" className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-1">
+        <Link href={dashboardPath()} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-1">
           <Image
             src="/rcc-logo-transparent.png"
             alt=""

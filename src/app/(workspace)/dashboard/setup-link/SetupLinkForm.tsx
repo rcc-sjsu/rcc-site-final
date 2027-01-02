@@ -1,5 +1,6 @@
 'use client';
 
+import { dashboardPath } from '@/lib/officers/dashboard-url';
 import { useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Button, LinkButton } from '@/components/ui/button';
@@ -34,8 +35,8 @@ export default function SetupLinkForm() {
       const result = await redeemSetupLink(token.current);
       if (result.ok) {
         token.current = undefined;
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load drops cached workspace data after an auth change
-        window.location.assign('/dashboard/set-password');
+        // a full load drops cached workspace data after an auth change
+        window.location.assign(dashboardPath('/set-password'));
         return;
       }
       token.current = undefined;
@@ -55,7 +56,7 @@ export default function SetupLinkForm() {
         tone="error"
         title="This setup link can’t be used"
         action={
-          <LinkButton href="/dashboard/sign-in" variant="ws-secondary" size="ws-sm">
+          <LinkButton href={dashboardPath('/sign-in')} variant="ws-secondary" size="ws-sm">
             Request a new link
           </LinkButton>
         }
