@@ -1,10 +1,21 @@
 'use client';
 
-import { useActionState, useEffect, useRef, useState } from 'react';
+import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, IdCard, Loader2, MoreHorizontal, PencilLine, Plus, Trash2 } from 'lucide-react';
+import type { ColumnDef, FilterFn } from '@tanstack/react-table';
+import {
+  ArrowUpRight,
+  IdCard,
+  Loader2,
+  MoreHorizontal,
+  PencilLine,
+  Plus,
+  Search,
+  SearchX,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { FaLinkedin } from 'react-icons/fa';
-import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants, LinkButton } from '@/components/ui/button';
 import {
   Dialog,
@@ -22,19 +33,20 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { toast } from '@/components/ui/sonner';
+import { DataTable, DataTableColumnHeader, DataTableViewOptions } from '@/components/workspace/data-table';
 import { EmptyState } from '@/components/workspace/EmptyState';
 import { InlineAlert } from '@/components/workspace/InlineAlert';
 import { ChordHint, Kbd } from '@/components/workspace/Kbd';
 import { PageHeader } from '@/components/workspace/PageHeader';
 import { Panel } from '@/components/workspace/Panel';
 import { hotkeyAria, useHotkey } from '@/components/workspace/use-hotkey';
-import type { AmbassadorTeam, OfficerAmbassador, VisitorAmbassador } from '@/lib/officers/ambassadors';
+import type { AmbassadorTeam, OfficerAmbassador } from '@/lib/officers/ambassadors';
 import type { FormResult } from '@/lib/officers/form-actions';
 import { cn } from '@/lib/utils';
 import { deleteAmbassador } from './ambassador-actions';
 import { AmbassadorDialog, type SemesterOption } from './AmbassadorForm';
-
-type Feedback = { tone: 'success' | 'error'; text: string };
 
 const semesterHref = (semester: string) => `/dashboard?view=ambassadors&semester=${semester}`;
 
@@ -43,13 +55,24 @@ function initials(name: string) {
   return (words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0]?.slice(0, 2) ?? '?')).toUpperCase();
 }
 
+function matches(ambassador: OfficerAmbassador, query: string) {
+  const needle = query.trim().toLowerCase();
+  return (
+    !needle ||
+    [ambassador.fullName, ambassador.role, ambassador.teamName, ambassador.email].some((text) =>
+      text.toLowerCase().includes(needle)
+    )
+  );
+}
+
+const matchesSearch: FilterFn<OfficerAmbassador> = (row, _columnId, query: string) => matches(row.original, query);
+
 export default function AmbassadorBoard({
   semester,
   semesters,
   limit,
   teams,
   ambassadors,
-  readOnly = false,
   canRenameStudents = false,
   uploadEnabled = false,
   loadError,
@@ -58,8 +81,7 @@ export default function AmbassadorBoard({
   semesters: SemesterOption[];
   limit: number;
   teams: AmbassadorTeam[];
-  ambassadors: (VisitorAmbassador | OfficerAmbassador)[];
-  readOnly?: boolean;
+  ambassadors: OfficerAmbassador[];
   /** admins may rename a student's shared record from the edit dialog */
   canRenameStudents?: boolean;
   uploadEnabled?: boolean;
@@ -67,17 +89,19 @@ export default function AmbassadorBoard({
   loadError?: string;
 }) {
   const createRef = useRef<HTMLButtonElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
-  const [feedback, setFeedback] = useState<Feedback | null>(null);
   // the target outlives `dialogOpen` so the dialog keeps its content while it animates closed
   const [editing, setEditing] = useState<OfficerAmbassador | 'new'>('new');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogKey, setDialogKey] = useState(0);
   const [removing, setRemoving] = useState<OfficerAmbassador | null>(null);
+  const [search, setSearch] = useState('');
+  const [team, setTeam] = useState<number | 'all'>('all');
   const current = semesters.find((option) => option.value === semester);
   const label = current?.label ?? semester;
   const upcoming = Boolean(current?.upcoming);
-  const canCreate = !readOnly && !loadError && teams.length > 0;
+  const canCreate = !loadError && teams.length > 0;
   const switcherRef = useRef<HTMLUListElement>(null);
   const [announcement, setAnnouncement] = useState('');
   const previousSemester = useRef(semester);
@@ -87,7 +111,6 @@ export default function AmbassadorBoard({
   useEffect(() => {
     if (previousSemester.current === semester) return;
     previousSemester.current = semester;
-    setFeedback(null);
     switcherRef.current
       ?.querySelector<HTMLElement>('[aria-current="page"]')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -114,6 +137,7 @@ export default function AmbassadorBoard({
   const openNew = () => openDialog('new');
 
   useHotkey('c', () => createRef.current?.click(), canCreate);
+  useHotkey('f', () => searchRef.current?.focus(), ambassadors.length > 0);
 
   /** After a removal: the next row's actions, else the previous row's, else New ambassador. */
   function neighbourAction(removed: OfficerAmbassador): HTMLElement | null {
@@ -130,18 +154,95 @@ export default function AmbassadorBoard({
     return after ?? before ?? createRef.current;
   }
 
-  const byTeam = teams
-    .map((team) => ({ team, members: ambassadors.filter((ambassador) => ambassador.team === team.id) }))
-    .filter(({ members }) => members.length > 0);
-  // a team that is missing from the teams list still shows its members
-  for (const ambassador of ambassadors) {
-    if (!teams.some((team) => team.id === ambassador.team) && !byTeam.some(({ team }) => team.id === ambassador.team)) {
-      byTeam.push({
-        team: { id: ambassador.team, name: ambassador.teamName, description: null },
-        members: ambassadors.filter((other) => other.team === ambassador.team),
-      });
-    }
-  }
+  // team filter: the teams that have someone this semester (including one missing from the teams list)
+  const teamOptions = [
+    ...teams.map((option) => ({ id: option.id, name: option.name })),
+    ...ambassadors
+      .filter((ambassador) => !teams.some((option) => option.id === ambassador.team))
+      .map((ambassador) => ({ id: ambassador.team, name: ambassador.teamName })),
+  ]
+    .filter((option, index, all) => all.findIndex((other) => other.id === option.id) === index)
+    .map((option) => ({ ...option, count: ambassadors.filter((ambassador) => ambassador.team === option.id).length }))
+    .filter((option) => option.count > 0);
+  const inTeam = team === 'all' ? ambassadors : ambassadors.filter((ambassador) => ambassador.team === team);
+  const filtered = Boolean(search.trim() || team !== 'all');
+
+  const columns = useMemo<ColumnDef<OfficerAmbassador>[]>(
+    () => [
+      {
+        id: 'name',
+        accessorFn: (ambassador) => ambassador.fullName.toLowerCase(),
+        header: ({ column }) => <DataTableColumnHeader column={column} title="Name" />,
+        enableHiding: false,
+        meta: { headClassName: 'pl-4 sm:pl-5', cellClassName: 'py-2 pl-4 sm:pl-5' },
+        cell: ({ row: { original: ambassador } }) => (
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-rcc-violet text-xs font-semibold text-white">
+              {ambassador.headshotUrl ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={ambassador.headshotUrl}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  className="size-full object-cover object-top"
+                />
+              ) : (
+                <span aria-hidden>{initials(ambassador.fullName)}</span>
+              )}
+            </span>
+            <span className="grid min-w-0">
+              <span className="truncate text-sm font-medium text-ws-text">{ambassador.fullName}</span>
+              <span className="truncate text-xs text-ws-muted md:hidden">
+                {ambassador.role} · {ambassador.teamName}
+              </span>
+            </span>
+          </div>
+        ),
+      },
+      {
+        id: 'team',
+        accessorFn: (ambassador) => ambassador.teamName.toLowerCase(),
+        header: ({ column }) => <DataTableColumnHeader column={column} title="Team" />,
+        meta: {
+          label: 'Team',
+          headClassName: 'w-[24%] max-md:hidden',
+          cellClassName: 'truncate text-[13px] text-ws-text max-md:hidden',
+        },
+        cell: ({ row }) => row.original.teamName,
+      },
+      {
+        id: 'role',
+        accessorFn: (ambassador) => ambassador.role.toLowerCase(),
+        header: ({ column }) => <DataTableColumnHeader column={column} title="Role" />,
+        meta: {
+          label: 'Role',
+          headClassName: 'w-[26%] max-md:hidden',
+          cellClassName: 'truncate text-[13px] text-ws-muted max-md:hidden',
+        },
+        cell: ({ row }) => row.original.role,
+      },
+      {
+        id: 'actions',
+        enableSorting: false,
+        enableHiding: false,
+        header: () => <span className="sr-only">LinkedIn and actions</span>,
+        meta: { headClassName: 'w-28 pr-2 sm:w-24 sm:pr-5', cellClassName: 'pr-2 sm:pr-5' },
+        cell: ({ row: { original: ambassador } }) => (
+          <AmbassadorActions
+            ambassador={ambassador}
+            onEdit={() => openDialog(ambassador)}
+            onRemove={() => {
+              rememberFocus();
+              setRemoving(ambassador);
+            }}
+          />
+        ),
+      },
+    ],
+    // openDialog and rememberFocus only touch state setters and refs
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
 
   return (
     <div>
@@ -211,13 +312,6 @@ export default function AmbassadorBoard({
         </ul>
       </nav>
 
-      {readOnly && (
-        <InlineAlert tone="locked" live={false} title="View-only access" className="mb-4">
-          Your Visitor role can browse ambassadors but not add, edit, or remove them. Ask a workspace admin to make you
-          an Editor.
-        </InlineAlert>
-      )}
-
       <p aria-live="polite" aria-atomic="true" className="sr-only">
         {announcement}
       </p>
@@ -228,83 +322,156 @@ export default function AmbassadorBoard({
         </InlineAlert>
       )}
 
-      <div aria-live="polite" aria-atomic="true">
-        {feedback && (
-          <InlineAlert tone={feedback.tone} live={false} onDismiss={() => setFeedback(null)} className="mb-4">
-            {feedback.text}
-          </InlineAlert>
-        )}
-      </div>
-
       <div key={semester}>
         {loadError ? (
           <InlineAlert tone="warning" title="Ambassadors aren’t available yet">
             {loadError}
           </InlineAlert>
-        ) : byTeam.length === 0 ? (
+        ) : (
           <Panel aria-label={`Ambassadors for ${label}`}>
-            <EmptyState
-              icon={IdCard}
-              title={`No ambassadors for ${label}`}
-              description={
-                teams.length === 0
-                  ? 'No teams exist yet. Teams are set up in the database.'
-                  : readOnly
-                    ? 'Nobody has been added for this semester yet.'
+            {ambassadors.length === 0 ? (
+              <EmptyState
+                icon={IdCard}
+                title={`No ambassadors for ${label}`}
+                description={
+                  teams.length === 0
+                    ? 'No teams exist yet. Teams are set up in the database.'
                     : upcoming
                       ? 'Add students to a team for this semester. This roster becomes public when the semester starts.'
                       : 'Add students to a team for this semester. They appear on the public page right away.'
-              }
-              action={
-                canCreate && (
-                  <Button variant="ws-secondary" size="ws" onClick={openNew}>
-                    <Plus aria-hidden /> New ambassador
-                  </Button>
-                )
-              }
-            />
+                }
+                action={
+                  canCreate && (
+                    <Button variant="ws-secondary" size="ws" onClick={openNew}>
+                      <Plus aria-hidden /> New ambassador
+                    </Button>
+                  )
+                }
+              />
+            ) : (
+              <DataTable
+                aria-label={`Ambassadors for ${label}`}
+                className="table-fixed"
+                columns={columns}
+                data={inTeam}
+                getRowId={(ambassador) => `${ambassador.student}-${ambassador.team}`}
+                globalFilter={search}
+                globalFilterFn={matchesSearch}
+                toolbar={(table) => (
+                  <div className="flex flex-col gap-2 border-b border-ws-border bg-ws-subtle p-2 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="relative min-w-0 sm:w-64">
+                      <Search
+                        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ws-icon sm:left-2.5 sm:size-3.5"
+                        aria-hidden
+                      />
+                      <Input
+                        ref={searchRef}
+                        aria-label="Search ambassadors"
+                        aria-keyshortcuts={hotkeyAria('f')}
+                        placeholder="Search ambassadors…"
+                        type="search"
+                        value={search}
+                        onChange={(event) => setSearch(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Escape' && search) {
+                            event.preventDefault();
+                            setSearch('');
+                          }
+                        }}
+                        className="h-11 rounded-[var(--ws-radius)] border-ws-input-border bg-ws-surface pr-10 pl-9 text-base shadow-none placeholder:text-ws-muted sm:h-9 sm:pr-24 sm:pl-8 sm:text-[13px] [&::-webkit-search-cancel-button]:hidden"
+                      />
+                      {search ? (
+                        <Button
+                          type="button"
+                          size="ws-icon-sm"
+                          variant="ws-ghost"
+                          aria-label="Clear search"
+                          className="absolute top-1/2 right-0 -translate-y-1/2 sm:right-0.5 sm:size-7"
+                          onClick={() => {
+                            setSearch('');
+                            searchRef.current?.focus();
+                          }}
+                        >
+                          <X aria-hidden />
+                        </Button>
+                      ) : (
+                        <ChordHint
+                          letter="f"
+                          className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 max-sm:hidden"
+                        />
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div
+                        className="-mx-0.5 flex items-center gap-0.5 overflow-x-auto px-0.5 py-0.5"
+                        role="group"
+                        aria-label="Filter by team"
+                      >
+                        {[{ id: 'all' as const, name: 'All', count: ambassadors.length }, ...teamOptions].map(
+                          (option) => {
+                            const active = team === option.id;
+                            return (
+                              <Button
+                                key={option.id}
+                                type="button"
+                                variant="ws-ghost"
+                                size="ws-sm"
+                                aria-pressed={active}
+                                onClick={() => setTeam(option.id)}
+                                className={cn(
+                                  'shrink-0 gap-1.5 font-medium',
+                                  active &&
+                                    'bg-ws-surface text-ws-text shadow-ws-raised ring-1 ring-ws-border hover:bg-ws-surface'
+                                )}
+                              >
+                                {option.name}
+                                <span className="text-xs font-normal tabular-nums text-ws-muted">{option.count}</span>
+                              </Button>
+                            );
+                          }
+                        )}
+                      </div>
+                      <DataTableViewOptions table={table} />
+                    </div>
+                  </div>
+                )}
+                empty={
+                  <EmptyState
+                    icon={SearchX}
+                    title="No matching ambassadors"
+                    description={search.trim() ? `Nothing matches “${search.trim()}”.` : 'Nobody on this team yet.'}
+                    action={
+                      filtered && (
+                        <Button
+                          type="button"
+                          variant="ws-secondary"
+                          size="ws"
+                          onClick={() => {
+                            setSearch('');
+                            setTeam('all');
+                            searchRef.current?.focus();
+                          }}
+                        >
+                          Clear filters
+                        </Button>
+                      )
+                    }
+                  />
+                }
+              />
+            )}
           </Panel>
-        ) : (
-          <div className="grid gap-4">
-            {byTeam.map(({ team, members }) => (
-              <Panel key={team.id} aria-labelledby={`team-${team.id}-heading`}>
-                <div className="flex items-center justify-between gap-2 border-b border-ws-border bg-ws-subtle px-4 py-2 sm:px-5">
-                  <h2 id={`team-${team.id}-heading`} className="text-[13px] font-semibold text-ws-text">
-                    {team.name}
-                  </h2>
-                  <span className="text-xs text-ws-muted tabular-nums">
-                    {members.length} {members.length === 1 ? 'member' : 'members'}
-                  </span>
-                </div>
-                <ul className="divide-y divide-ws-border">
-                  {members.map((ambassador, index) => (
-                    <AmbassadorRow
-                      key={'student' in ambassador ? ambassador.student : index}
-                      ambassador={ambassador}
-                      readOnly={readOnly}
-                      onEdit={() => {
-                        if ('student' in ambassador) openDialog(ambassador);
-                      }}
-                      onRemove={() => {
-                        rememberFocus();
-                        if ('student' in ambassador) setRemoving(ambassador);
-                      }}
-                    />
-                  ))}
-                </ul>
-              </Panel>
-            ))}
-          </div>
         )}
       </div>
 
       {canCreate && (
         <p className="mt-3 hidden flex-wrap items-center gap-x-1.5 text-xs text-ws-muted sm:flex">
-          <ChordHint letter="c" /> new ambassador · <Kbd>Esc</Kbd> close a dialog
+          <ChordHint letter="c" /> new ambassador · <ChordHint letter="f" /> search · click a column heading to sort ·{' '}
+          <Kbd>Esc</Kbd> close a dialog
         </p>
       )}
 
-      {!readOnly && !loadError && (
+      {!loadError && (
         <AmbassadorDialog
           key={dialogKey}
           open={dialogOpen}
@@ -316,7 +483,7 @@ export default function AmbassadorBoard({
           canRenameStudents={canRenameStudents}
           uploadEnabled={uploadEnabled}
           returnFocus={returnFocus}
-          onSaved={(text) => setFeedback({ tone: 'success', text })}
+          onSaved={(text) => toast.success(text)}
         />
       )}
 
@@ -329,50 +496,26 @@ export default function AmbassadorBoard({
           onClose={() => setRemoving(null)}
           returnFocus={returnFocus}
           afterRemoveFocus={() => neighbourAction(removing)}
-          onRemoved={(text) => setFeedback({ tone: 'success', text })}
+          onRemoved={(text) => toast.success(text)}
         />
       )}
     </div>
   );
 }
 
-function AmbassadorRow({
+function AmbassadorActions({
   ambassador,
-  readOnly,
   onEdit,
   onRemove,
 }: {
-  ambassador: OfficerAmbassador | VisitorAmbassador;
-  readOnly: boolean;
+  ambassador: OfficerAmbassador;
   onEdit: () => void;
   onRemove: () => void;
 }) {
   const pendingAction = useRef<null | (() => void)>(null);
 
   return (
-    <li className={cn('flex min-h-14 items-center gap-3 px-4 py-2 sm:px-5', !readOnly && 'hover:bg-ws-hover')}>
-      <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-rcc-violet text-xs font-semibold text-white">
-        {ambassador.headshotUrl ? (
-          /* eslint-disable-next-line @next/next/no-img-element */
-          <img
-            src={ambassador.headshotUrl}
-            alt=""
-            referrerPolicy="no-referrer"
-            className="size-full object-cover object-top"
-          />
-        ) : (
-          <span aria-hidden>{initials(ambassador.fullName)}</span>
-        )}
-      </span>
-      <span className="grid min-w-0 flex-1">
-        <span className="truncate text-sm font-medium text-ws-text">{ambassador.fullName}</span>
-        <span className="truncate text-xs text-ws-muted">{ambassador.role}</span>
-      </span>
-      {/lead/i.test(ambassador.role) && (
-        <Badge variant="ws-accent" className="max-sm:hidden">
-          Lead
-        </Badge>
-      )}
+    <div className="flex items-center justify-end gap-1">
       {ambassador.linkedinUrl && (
         <a
           href={ambassador.linkedinUrl}
@@ -388,52 +531,50 @@ function AmbassadorRow({
           <FaLinkedin aria-hidden className="size-4" />
         </a>
       )}
-      {!readOnly && 'student' in ambassador && (
-        <DropdownMenu
-          onOpenChangeComplete={(open) => {
-            // act once the menu has closed and focus is back on its trigger
-            if (!open && pendingAction.current) {
-              const action = pendingAction.current;
-              pendingAction.current = null;
-              action();
-            }
-          }}
+      <DropdownMenu
+        onOpenChangeComplete={(open) => {
+          // act once the menu has closed and focus is back on its trigger
+          if (!open && pendingAction.current) {
+            const action = pendingAction.current;
+            pendingAction.current = null;
+            action();
+          }
+        }}
+      >
+        <DropdownMenuTrigger
+          render={
+            <Button
+              type="button"
+              variant="ws-ghost"
+              size="ws-icon-sm"
+              data-ambassador-actions={`${ambassador.student}-${ambassador.team}`}
+              aria-label={`More actions for ${ambassador.fullName}`}
+              className="text-ws-icon"
+            />
+          }
         >
-          <DropdownMenuTrigger
-            render={
-              <Button
-                type="button"
-                variant="ws-ghost"
-                size="ws-icon-sm"
-                data-ambassador-actions={`${ambassador.student}-${ambassador.team}`}
-                aria-label={`More actions for ${ambassador.fullName}`}
-                className="text-ws-icon"
-              />
-            }
+          <MoreHorizontal aria-hidden />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent data-workspace="" align="end" className="w-48 p-1 shadow-ws-overlay">
+          <DropdownMenuItem
+            className="min-h-11 text-[13px] sm:min-h-8"
+            onClick={() => (pendingAction.current = onEdit)}
           >
-            <MoreHorizontal aria-hidden />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent data-workspace="" align="end" className="w-48 p-1 shadow-ws-overlay">
-            <DropdownMenuItem
-              className="min-h-11 text-[13px] sm:min-h-8"
-              onClick={() => (pendingAction.current = onEdit)}
-            >
-              <PencilLine aria-hidden />
-              Edit ambassador
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              variant="destructive"
-              className="min-h-11 text-[13px] sm:min-h-8"
-              onClick={() => (pendingAction.current = onRemove)}
-            >
-              <Trash2 aria-hidden />
-              Remove…
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
-    </li>
+            <PencilLine aria-hidden />
+            Edit ambassador
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            variant="destructive"
+            className="min-h-11 text-[13px] sm:min-h-8"
+            onClick={() => (pendingAction.current = onRemove)}
+          >
+            <Trash2 aria-hidden />
+            Remove…
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }
 

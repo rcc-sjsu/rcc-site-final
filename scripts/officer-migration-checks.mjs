@@ -247,7 +247,9 @@ export async function detectAlreadyApplied(client, filename) {
     case '07_officer_roles.sql':
       return (
         (await constraint(client, 'rcc_editors', 'rcc_editors_protected_admins', 'om.shah@sjsu.edu')) &&
-        (await constraint(client, 'rcc_editors', 'rcc_editors_role_check', 'visitor')) &&
+        // 07 added 'visitor' to this check and 18 took it out again, so only its presence is checked here; the
+        // protected-admin constraint, policies and role-column grants below are what 07 alone provides.
+        (await constraint(client, 'rcc_editors', 'rcc_editors_role_check', 'editor')) &&
         (await policies(client, 'rcc_editors', [
           'rcc_officer_editor_insert',
           'rcc_officer_editor_update',
@@ -255,6 +257,23 @@ export async function detectAlreadyApplied(client, filename) {
         ])) &&
         (await columnPrivileges(client, 'rcc_editors', runtime, 'INSERT', ['email', 'role'], true)) &&
         (await columnPrivileges(client, 'rcc_editors', runtime, 'UPDATE', ['role'], true))
+      );
+    case '18_officer_remove_visitor.sql':
+      return matches(
+        client,
+        `select
+          exists (select 1 from pg_constraint
+                  where conrelid = to_regclass('public.rcc_editors') and conname = 'rcc_editors_role_check'
+                    and convalidated
+                    and strpos(pg_get_constraintdef(oid), 'editor') > 0
+                    and strpos(pg_get_constraintdef(oid), 'visitor') = 0)
+          and (select count(*) from pg_policy
+               where polrelid = to_regclass('public.rcc_editors')
+                 and polname in ('rcc_officer_editor_insert', 'rcc_officer_editor_update')) = 2
+          and not exists (select 1 from pg_policy
+                          where polrelid = to_regclass('public.rcc_editors')
+                            and strpos(coalesce(pg_get_expr(polwithcheck, polrelid), ''), 'visitor') > 0)
+          and not exists (select 1 from public.rcc_editors where role = 'visitor') as applied`
       );
     case '08_officer_listing_delete.sql':
       return tablePrivileges(client, 'rcc_listings', runtime, ['DELETE']);

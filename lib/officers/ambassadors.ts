@@ -8,7 +8,7 @@ import { editableSemesters, isSemester, visibleSemesters } from './semesters';
 import { safeAmbassadorHeadshotUrl, safeLinkedInUrl } from './url';
 
 export type AmbassadorTeam = { id: number; name: string; description: string | null };
-export type VisitorAmbassador = {
+export type AmbassadorDisplay = {
   team: number;
   teamName: string;
   fullName: string;
@@ -16,7 +16,7 @@ export type VisitorAmbassador = {
   headshotUrl: string | null;
   linkedinUrl: string | null;
 };
-export type OfficerAmbassador = VisitorAmbassador & { student: number; semester: string; email: string };
+export type OfficerAmbassador = AmbassadorDisplay & { student: number; semester: string; email: string };
 export type PublicAmbassador = {
   fullName: string;
   role: string;
@@ -92,23 +92,13 @@ export async function ambassadorTeams(): Promise<AmbassadorTeam[]> {
   }
 }
 
-export function officerAmbassadors(semester: string): Promise<OfficerAmbassador[]>;
-export function officerAmbassadors(
-  semester: string,
-  role: OfficerRole
-): Promise<(OfficerAmbassador | VisitorAmbassador)[]>;
-export async function officerAmbassadors(semester: string, role: OfficerRole = 'editor') {
+export async function officerAmbassadors(semester: string): Promise<OfficerAmbassador[]> {
   if (!isSemester(semester)) return [];
-  // Defense in depth for the page's semester picker: the upcoming semester is
-  // a staged roster that Visitors don't see before release.
-  if (role === 'visitor' && !visibleSemesters().includes(semester)) return [];
   try {
-    const visitor = role === 'visitor';
-    const identity = visitor ? sql`` : sql`a.student, a.semester, s.preferred_email as email,`;
     const { rows } = await officerDatabase().execute<
       Omit<OfficerAmbassador, 'student' | 'team'> & { student: string; team: string }
     >(sql`
-      select ${identity} a.team, t.name as "teamName", s.full_name as "fullName",
+      select a.student, a.semester, s.preferred_email as email, a.team, t.name as "teamName", s.full_name as "fullName",
         a.role, a.headshot_url as "headshotUrl", a.linkedin_url as "linkedinUrl"
       from public.ambassadors a
       join public.students s on s.id = a.student
@@ -116,17 +106,17 @@ export async function officerAmbassadors(semester: string, role: OfficerRole = '
       where a.semester = ${semester}
       order by t.id, s.full_name, a.student
     `);
-    return rows.map((row) => {
-      const display: VisitorAmbassador = {
-        team: Number(row.team),
-        teamName: row.teamName,
-        fullName: row.fullName,
-        role: row.role,
-        headshotUrl: storedHeadshotUrl(row.headshotUrl),
-        linkedinUrl: safeLinkedInUrl(row.linkedinUrl),
-      };
-      return visitor ? display : { ...display, student: Number(row.student), semester: row.semester, email: row.email };
-    });
+    return rows.map((row) => ({
+      team: Number(row.team),
+      teamName: row.teamName,
+      fullName: row.fullName,
+      role: row.role,
+      headshotUrl: storedHeadshotUrl(row.headshotUrl),
+      linkedinUrl: safeLinkedInUrl(row.linkedinUrl),
+      student: Number(row.student),
+      semester: row.semester,
+      email: row.email,
+    }));
   } catch (error) {
     rethrowAmbassadorError(error);
   }

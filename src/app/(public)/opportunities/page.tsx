@@ -11,6 +11,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/componen
 import { formatListingDate } from '@/lib/officers/dates';
 import { publicListings } from '@/lib/officers/listings';
 import { safeExternalUrl, safeImageUrl } from '@/lib/officers/url';
+import ListingDescription from '@/components/ListingDescription';
 
 export const metadata: Metadata = {
   title: 'Opportunities | Responsible Computing Club',
@@ -89,9 +90,7 @@ export default async function OpportunitiesPage() {
 
                       <CardContent className="flex-1 pb-5">
                         {opportunity.description ? (
-                          <p className="text-sm leading-relaxed whitespace-pre-wrap text-muted-foreground">
-                            {opportunity.description}
-                          </p>
+                          <ListingDescription markdown={opportunity.description} size="sm" />
                         ) : (
                           <p className="text-sm text-muted-foreground">
                             Visit the application link for full details and eligibility.

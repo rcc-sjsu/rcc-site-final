@@ -29,17 +29,36 @@ export default function EventCover({
   event,
   sizes,
   compact = false,
+  fit = 'cover',
   className,
 }: {
   event: RccEvent;
   sizes: string;
   compact?: boolean;
+  /** `contain` shows the whole flyer (details popup) over a blurred copy of itself instead of cropping it */
+  fit?: 'cover' | 'contain';
   className?: string;
 }) {
   if (event.imageURL) {
     return (
-      <div className={cn('relative overflow-hidden bg-muted', className)}>
-        <Image src={event.imageURL} alt="" fill sizes={sizes} className="object-cover" />
+      <div className={cn('relative isolate overflow-hidden bg-muted', className)}>
+        {fit === 'contain' && (
+          <Image
+            src={event.imageURL}
+            alt=""
+            fill
+            sizes="64px"
+            aria-hidden
+            className="-z-10 scale-110 object-cover opacity-70 blur-2xl"
+          />
+        )}
+        <Image
+          src={event.imageURL}
+          alt=""
+          fill
+          sizes={sizes}
+          className={fit === 'contain' ? 'object-contain' : 'object-cover'}
+        />
       </div>
     );
   }

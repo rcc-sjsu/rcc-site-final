@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 
@@ -14,6 +13,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { FieldGroup, Field, FieldLabel, FieldError } from '@/components/ui/field';
 import { contactFormSchema, type ContactFormValues } from '@/lib/contact';
+import { toast } from '@/components/ui/sonner';
 
 const channels = [
   { label: 'Email', value: 'rcc.sjsu@gmail.com', href: 'mailto:rcc.sjsu@gmail.com', icon: MailIcon },
@@ -32,30 +32,28 @@ export default function ContactPage() {
     resolver: zodResolver(contactFormSchema),
     defaultValues: { fullName: '', email: '', subject: '', message: '', website: '' },
   });
-  const [status, setStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-
   async function onSubmit(values: ContactFormValues) {
-    setStatus(null);
+    const send = fetch('/api/contact', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(values),
+    }).then(async (response) => {
+      const result = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) throw new Error(result.error || 'We could not send your message. Please try again.');
+    });
 
+    // promise toast: “Sending…” turns into the result; the form clears only once the message is sent
+    toast.promise(send, {
+      loading: 'Sending your message…',
+      success: 'Thanks! Your message has been sent to the RCC team.',
+      error: (error: unknown) =>
+        error instanceof Error ? error.message : 'We could not send your message. Please try again.',
+    });
     try {
-      const response = await fetch('/api/contact', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(values),
-      });
-      const result = (await response.json()) as { error?: string };
-
-      if (!response.ok) {
-        throw new Error(result.error || 'We could not send your message. Please try again.');
-      }
-
+      await send;
       reset();
-      setStatus({ type: 'success', message: 'Thanks! Your message has been sent to the RCC team.' });
-    } catch (error) {
-      setStatus({
-        type: 'error',
-        message: error instanceof Error ? error.message : 'We could not send your message. Please try again.',
-      });
+    } catch {
+      // shown by the toast; the form keeps what was typed so it can be sent again
     }
   }
 
@@ -156,15 +154,6 @@ export default function ContactPage() {
                       <label htmlFor="website">Website</label>
                       <input id="website" tabIndex={-1} autoComplete="off" {...register('website')} />
                     </div>
-
-                    {status && (
-                      <p
-                        role="status"
-                        className={status.type === 'success' ? 'text-sm text-green-700' : 'text-sm text-red-600'}
-                      >
-                        {status.message}
-                      </p>
-                    )}
 
                     <Button
                       type="submit"

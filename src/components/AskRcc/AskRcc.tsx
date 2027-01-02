@@ -310,7 +310,7 @@ export default function AskRcc() {
     <div
       ref={rootRef}
       className={cn(
-        'pointer-events-none fixed inset-x-0 z-[900] flex flex-col items-center gap-2 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-transform duration-300 ease-cta sm:px-4 sm:pb-6',
+        'pointer-events-none fixed inset-x-0 z-[45] flex flex-col items-center gap-2 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-transform duration-300 ease-cta sm:px-4 sm:pb-6',
         tucked && !active && !launcherFocused && 'translate-y-[calc(100%+1rem)]'
       )}
       style={{ bottom: keyboardOffset }}

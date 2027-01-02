@@ -4,7 +4,7 @@
   position: sticky;
   top: 0;
   /* TODO we should standardize our z-index values into some standard vars mayhaps. */
-  z-index: 999;
+  z-index: 40; /* under dialogs and sheets (z-50) */
   isolation: isolate;
   transition:
     --header-text 0.45s ease,

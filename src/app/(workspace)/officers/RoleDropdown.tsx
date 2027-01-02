@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef } from 'react';
-import { Check, ChevronDown, Eye, PencilLine, ShieldCheck } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -13,25 +13,12 @@ import {
 import type { OfficerRole } from '@/lib/officers/email';
 import { cn } from '@/lib/utils';
 
-const roleMeta: Record<OfficerRole, { label: string; description: string; icon: typeof ShieldCheck }> = {
-  editor: {
-    label: 'Editor',
-    description: 'Draft, edit, and publish listings',
-    icon: PencilLine,
-  },
-  admin: {
-    label: 'Admin',
-    description: 'Manage listings and member access',
-    icon: ShieldCheck,
-  },
-  visitor: {
-    label: 'Visitor',
-    description: 'Read-only access to the workspace',
-    icon: Eye,
-  },
+const roleMeta: Record<OfficerRole, { label: string; description: string }> = {
+  admin: { label: 'Admin', description: 'Listings and members' },
+  editor: { label: 'Editor', description: 'Create and publish listings' },
 };
 
-const orderedRoles: OfficerRole[] = ['admin', 'editor', 'visitor'];
+const orderedRoles: OfficerRole[] = ['admin', 'editor'];
 
 export default function RoleDropdown({
   id,
@@ -54,7 +41,6 @@ export default function RoleDropdown({
   describedBy?: string;
 }) {
   const current = roleMeta[value];
-  const CurrentIcon = current.icon;
   /** applied once the menu has closed and focus is back on the trigger, so a follow-up dialog opens cleanly */
   const chosenRole = useRef<OfficerRole | null>(null);
 
@@ -76,56 +62,47 @@ export default function RoleDropdown({
         render={
           <Button
             type="button"
-            variant="ws-secondary"
+            variant={compact ? 'ws-ghost' : 'ws-secondary'}
+            size={compact ? 'ws-sm' : 'ws'}
             className={cn(
-              'justify-between gap-2 font-medium shadow-none aria-invalid:border-ws-danger aria-invalid:ring-0',
+              'gap-1 font-normal text-ws-text shadow-none aria-invalid:border-ws-danger aria-invalid:ring-0',
               compact
-                ? 'h-11 min-w-28 rounded-md px-2.5 text-sm sm:h-8 sm:text-xs'
-                : 'h-11 w-full rounded-[var(--ws-radius)] border-ws-input-border px-3 text-base sm:h-9 sm:text-sm'
+                ? // plain text in a table cell: the label lines up with the column heading, the chevron says it opens
+                  '-ml-2 justify-start rounded-[var(--ws-radius-sm)] px-2 text-[13px] sm:text-[13px]'
+                : 'h-11 w-full justify-between rounded-[var(--ws-radius)] border-ws-input-border px-3 text-base sm:h-9 sm:text-sm'
             )}
           />
         }
       >
-        <span className="flex items-center gap-1.5">
-          <CurrentIcon aria-hidden className={cn('text-ws-icon', compact ? 'size-3.5' : 'size-4')} />
-          <span>{current.label}</span>
-        </span>
+        {current.label}
         <ChevronDown aria-hidden className="size-3.5 text-ws-icon" />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         data-workspace=""
-        align={compact ? 'end' : 'start'}
-        sideOffset={6}
-        className={cn('p-1 shadow-ws-overlay ring-1 ring-ws-border', compact ? 'w-60' : 'w-64')}
+        align="start"
+        sideOffset={4}
+        className="w-64 p-1 shadow-ws-overlay ring-1 ring-ws-border"
       >
         <DropdownMenuRadioGroup
           value={value}
           onValueChange={(next) => {
-            if (next === 'admin' || next === 'editor' || next === 'visitor') {
-              chosenRole.current = next;
-            }
+            if (next === 'admin' || next === 'editor') chosenRole.current = next;
           }}
         >
           {orderedRoles.map((roleKey) => {
             const meta = roleMeta[roleKey];
-            const Icon = meta.icon;
-            const selected = roleKey === value;
             return (
               <DropdownMenuRadioItem
                 key={roleKey}
                 value={roleKey}
                 closeOnClick
-                className="flex min-h-11 cursor-pointer items-start gap-2.5 rounded-[var(--ws-radius-sm)] py-2 pr-8 pl-2.5 focus:bg-ws-hover focus:text-ws-text [&>[data-slot=dropdown-menu-radio-item-indicator]]:hidden"
+                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--ws-radius-sm)] py-1.5 pr-2 pl-2 focus:bg-ws-hover focus:text-ws-text sm:min-h-8 [&>[data-slot=dropdown-menu-radio-item-indicator]]:hidden"
               >
-                <Icon
-                  aria-hidden
-                  className={cn('mt-0.5 size-4 shrink-0', selected ? 'text-ws-accent' : 'text-ws-icon')}
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-medium text-ws-text">{meta.label}</span>
-                  <span className="mt-0.5 block text-xs leading-4 text-ws-muted">{meta.description}</span>
+                <span className="min-w-0 flex-1 truncate text-[13px] text-ws-text">
+                  {meta.label}
+                  <span className="ml-2 text-xs text-ws-muted">{meta.description}</span>
                 </span>
-                {selected && <Check aria-hidden className="absolute top-2.5 right-2.5 size-3.5 text-ws-accent" />}
+                {roleKey === value && <Check aria-hidden className="size-3.5 shrink-0 text-ws-text" />}
               </DropdownMenuRadioItem>
             );
           })}

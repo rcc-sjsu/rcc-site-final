@@ -19,6 +19,7 @@ const orderedMigrations = [
   '15_officer_any_invited_email.sql',
   '16_contact_rate_limit.sql',
   '17_officer_invitation_binding.sql',
+  '18_officer_remove_visitor.sql',
 ];
 
 const modes = {

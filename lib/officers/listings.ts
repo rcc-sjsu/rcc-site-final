@@ -1,7 +1,6 @@
 import { and, eq, gte, isNull, or, sql } from 'drizzle-orm';
 import { pacificToday } from './dates';
 import { officerDatabase } from './db';
-import type { OfficerRole } from './email';
 import { listings } from './schema';
 import { safeListingImageUrl } from './url';
 
@@ -57,13 +56,11 @@ const listingDisplayColumns = {
 
 export type DashboardListing = Pick<Listing, keyof typeof listingDisplayColumns>;
 
-export async function officerListings(kind: Listing['kind'], role: OfficerRole): Promise<DashboardListing[]> {
-  const db = officerDatabase();
-  const visitor = role === 'visitor';
-  const query = visitor ? db.select(listingDisplayColumns) : db.select();
-  return query
+export async function officerListings(kind: Listing['kind']): Promise<DashboardListing[]> {
+  return officerDatabase()
+    .select(listingDisplayColumns)
     .from(listings)
-    .where(and(eq(listings.kind, kind), visitor ? eq(listings.published, true) : undefined))
+    .where(eq(listings.kind, kind))
     .orderBy(sql`coalesce(${listings.start_date}, ${listings.end_date}) desc nulls last`, sql`${listings.id} desc`);
 }
 
@@ -75,4 +72,14 @@ export async function isListingImageReferenced(url: string) {
     .where(eq(listings.image_url, url))
     .limit(1);
   return Boolean(row);
+}
+
+/** One listing for its dashboard page, or null if it doesn't exist. */
+export async function officerListing(kind: Listing['kind'], id: number): Promise<DashboardListing | null> {
+  const [row] = await officerDatabase()
+    .select(listingDisplayColumns)
+    .from(listings)
+    .where(and(eq(listings.kind, kind), eq(listings.id, id)))
+    .limit(1);
+  return row ?? null;
 }

@@ -1,14 +1,10 @@
+import { descriptionParagraphs } from '@/lib/officers/description';
 import { queryPublicListings, type Listing } from '@/lib/officers/listings';
 import { safeExternalUrl, safeListingImageUrl } from '@/lib/officers/url';
 import events, { EVENT_KINDS, formatEvent, type EventKind, type RccEvent } from './Events';
 
-export function splitListingDescription(description: string) {
-  const paragraphs = description
-    .split(/\r?\n\s*\r?\n/)
-    .map((paragraph) => paragraph.trim())
-    .filter(Boolean);
-  return paragraphs.length > 0 ? paragraphs : undefined;
-}
+/** Plain-text paragraphs of a (Markdown) listing description, for previews and metadata. */
+export const splitListingDescription = descriptionParagraphs;
 
 const optionalText = (value: unknown) => (typeof value === 'string' && value.trim() ? value : undefined);
 
@@ -43,6 +39,7 @@ export function listingToEvent(listing: Listing): RccEvent | null {
     time: listing.time_label || undefined,
     location: listing.location || undefined,
     description: listing.description ? splitListingDescription(listing.description) : undefined,
+    descriptionMarkdown: listing.description.trim() || undefined,
     rsvpURL: safeExternalUrl(listing.link) ?? undefined,
     imageURL: safeListingImageUrl(listing.image_url) ?? undefined,
   });

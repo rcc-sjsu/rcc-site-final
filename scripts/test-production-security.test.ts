@@ -50,7 +50,7 @@ function mockDatabase(respond: (query: string, params: unknown[]) => unknown[]) 
   return queries;
 }
 
-test('visitor roster query and payload omit student identity while editor payload preserves it', async () => {
+test('officer roster query returns each ambassador with their student record', async () => {
   const row = {
     team: '7',
     teamName: 'Synthetic team',
@@ -64,33 +64,21 @@ test('visitor roster query and payload omit student identity while editor payloa
   };
   const queries = mockDatabase(() => [row]);
 
-  assert.deepEqual(await officerAmbassadors('2026-fall', 'visitor'), [
-    {
-      team: 7,
-      teamName: row.teamName,
-      fullName: row.fullName,
-      role: row.role,
-      headshotUrl: null,
-      linkedinUrl: null,
-    },
-  ]);
-  assert.doesNotMatch(queries[0].split(' from ')[0], /a\.student|preferred_email|a\.semester/);
-  assert.deepEqual(await officerAmbassadors('2026-fall', 'editor'), [{ ...row, team: 7, student: 42 }]);
-  assert.match(queries[1], /preferred_email/);
+  assert.deepEqual(await officerAmbassadors('2026-fall'), [{ ...row, team: 7, student: 42 }]);
+  assert.match(queries[0], /preferred_email/);
 });
 
-test('visitor listing query selects published rows and display columns only', async () => {
+test('officer listing query returns drafts and published rows with display columns only', async () => {
   const params: unknown[][] = [];
   const queries = mockDatabase((_, values) => {
     params.push(values);
     return [];
   });
-  await officerListings('opportunity', 'visitor');
-  await officerListings('opportunity', 'admin');
-  assert.deepEqual(params, [['opportunity', true], ['opportunity']]);
-  assert.match(queries[0], /where .*"kind" = \$1 and .*"published" = \$2/);
+  await officerListings('opportunity');
+  assert.deepEqual(params, [['opportunity']]);
+  assert.match(queries[0], /where .*"kind" = \$1 order by/);
+  assert.doesNotMatch(queries[0], /"published" = /);
   assert.doesNotMatch(queries[0], /"event_details"/);
-  assert.match(queries[1], /"event_details"/);
 });
 
 test('discard tokens are bound to the uploader and specific URL and expire', () => {

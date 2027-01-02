@@ -149,7 +149,8 @@ test('listing updates skip image_url before migration 09 and keep the stored cov
   assert.equal(update?.includes('image_url'), false);
 });
 
-test('visitors and unknown officers cannot write or delete listings', async () => {
+test('unknown roles and non-officers cannot write or delete listings', async () => {
+  // 'visitor' stands for a role left over on a database that hasn't run migration 18
   for (const role of ['visitor', null]) {
     const client = installFakeDatabase(listingResponder({ role }));
     assert.equal(await writeListing('someone@sjsu.edu', null, eventValues), false);
@@ -232,7 +233,7 @@ test('invites use explicit columns and work as Editor before migration 07', asyn
   installFakeDatabase(editorResponder({ roleGrant: false }));
   assert.deepEqual(
     await persistOfficerForm(
-      () => changeEditorAccess('admin@sjsu.edu', 'new@sjsu.edu', 'invite', 'visitor'),
+      () => changeEditorAccess('admin@sjsu.edu', 'new@sjsu.edu', 'invite', 'admin'),
       'editor access'
     ),
     { message: ROLE_MIGRATION_MESSAGE }
@@ -247,31 +248,31 @@ test('invites use explicit columns and work as Editor before migration 07', asyn
   );
 
   const current = installFakeDatabase(editorResponder());
-  assert.equal(await changeEditorAccess('admin@sjsu.edu', 'new@sjsu.edu', 'invite', 'visitor'), true);
+  assert.equal(await changeEditorAccess('admin@sjsu.edu', 'new@sjsu.edu', 'invite', 'admin'), true);
   const currentInsert = current.queries.find((q) => q.text.includes('insert into public.rcc_editors'));
   assert.match(
     currentInsert?.text.replace(/\s+/g, ' ') ?? '',
     /\(email, role\) values .* on conflict \(email\) do nothing/
   );
-  assert.deepEqual(currentInsert?.values, ['new@sjsu.edu', 'visitor']);
+  assert.deepEqual(currentInsert?.values, ['new@sjsu.edu', 'admin']);
 });
 
 test('role changes are compare-and-set, so a stale picker or Undo cannot overwrite a newer role', async () => {
-  // Another admin already promoted the member to Admin; an Undo that expects Visitor must not demote them.
-  const stale = installFakeDatabase(editorResponder({ currentRole: 'admin' }));
+  // Another admin already demoted the member to Editor; a picker that still shows Admin must not write over it.
+  const stale = installFakeDatabase(editorResponder({ currentRole: 'editor' }));
   assert.deepEqual(
     await persistOfficerForm(
-      () => changeEditorAccess('admin@sjsu.edu', 'member@sjsu.edu', 'set-role', 'editor', 'visitor'),
+      () => changeEditorAccess('admin@sjsu.edu', 'member@sjsu.edu', 'set-role', 'editor', 'admin'),
       'editor access'
     ),
     { message: ROLE_CHANGED_MESSAGE }
   );
   const update = stale.queries.find((q) => q.text.startsWith('update "rcc_editors"'));
   assert.match(update?.text ?? '', /"email" = \$\d+ and "rcc_editors"\."role" = \$\d+/);
-  assert.deepEqual(update?.values, ['editor', 'member@sjsu.edu', 'visitor']);
+  assert.deepEqual(update?.values, ['editor', 'member@sjsu.edu', 'admin']);
 
-  installFakeDatabase(editorResponder({ currentRole: 'visitor' }));
-  assert.equal(await changeEditorAccess('admin@sjsu.edu', 'member@sjsu.edu', 'set-role', 'editor', 'visitor'), true);
+  installFakeDatabase(editorResponder({ currentRole: 'admin' }));
+  assert.equal(await changeEditorAccess('admin@sjsu.edu', 'member@sjsu.edu', 'set-role', 'editor', 'admin'), true);
 
   // Without the role the admin saw, nothing is written.
   const missing = installFakeDatabase(editorResponder());
@@ -302,7 +303,7 @@ test('member changes require an admin and never touch protected or own accounts'
 
   const admin = installFakeDatabase(editorResponder());
   assert.equal(await changeEditorAccess('admin@sjsu.edu', 'om.shah@sjsu.edu', 'revoke'), false);
-  assert.equal(await changeEditorAccess('admin@sjsu.edu', 'rcc.sjsu@gmail.com', 'set-role', 'visitor'), false);
+  assert.equal(await changeEditorAccess('admin@sjsu.edu', 'rcc.sjsu@gmail.com', 'set-role', 'editor'), false);
   assert.equal(await changeEditorAccess('admin@sjsu.edu', 'ADMIN@sjsu.edu', 'revoke'), false);
   assert.equal(await changeEditorAccess('admin@sjsu.edu', 'admin@sjsu.edu', 'set-role', 'editor'), false);
   assert.equal(
@@ -329,7 +330,7 @@ test('member changes require an admin and never touch protected or own accounts'
     return new Error(`Unexpected query: ${q.text}`);
   });
   await assert.rejects(
-    () => changeEditorAccess('admin@sjsu.edu', 'member@sjsu.edu', 'revoke', 'editor', 'visitor'),
+    () => changeEditorAccess('admin@sjsu.edu', 'member@sjsu.edu', 'revoke', 'editor', 'editor'),
     /changed/i
   );
 });

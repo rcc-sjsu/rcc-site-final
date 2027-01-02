@@ -3,7 +3,7 @@ import { isIP } from 'node:net';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool, type PoolConfig } from 'pg';
-import { isOfficerEmail, normalizeOfficerEmail } from './email';
+import { isOfficerEmail, normalizeOfficerEmail, OFFICER_ROLES } from './email';
 import { editors } from './schema';
 import { isSupabaseDatabaseHost, SUPABASE_ROOT_2021_CA } from './supabase-ca';
 
@@ -153,5 +153,6 @@ export async function editorRole(email: string) {
     .select({ role: editors.role })
     .from(editors)
     .where(eq(editors.email, normalizeOfficerEmail(email)));
-  return editor?.role;
+  // Fail closed on a role this code doesn't know (e.g. 'visitor' on a database that hasn't run migration 18).
+  return editor && (OFFICER_ROLES as readonly string[]).includes(editor.role) ? editor.role : undefined;
 }

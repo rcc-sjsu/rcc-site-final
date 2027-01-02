@@ -8,7 +8,18 @@ import { InlineAlert } from '@/components/workspace/InlineAlert';
 import { officerAuthClient } from './AuthClient';
 import ReauthAlert from './ReauthAlert';
 
-export default function ConnectGoogle() {
+export default function ConnectGoogle({
+  callbackURL = '/dashboard?view=account&connected=google',
+  errorCallbackURL = '/dashboard?view=account&accountError=1',
+  label = 'Connect Google',
+  block = false,
+}: {
+  callbackURL?: string;
+  errorCallbackURL?: string;
+  label?: string;
+  /** full-width button (finish-setup page) instead of the compact Account row action */
+  block?: boolean;
+} = {}) {
   const [message, setMessage] = useState('');
   /** linking needs a recent sign-in; the server answers SESSION_NOT_FRESH otherwise */
   const [reauth, setReauth] = useState(false);
@@ -21,8 +32,8 @@ export default function ConnectGoogle() {
     try {
       const { error } = await officerAuthClient.linkSocial({
         provider: 'google',
-        callbackURL: '/dashboard?view=account&connected=google',
-        errorCallbackURL: '/dashboard?view=account&accountError=1',
+        callbackURL,
+        errorCallbackURL,
       });
       if (error) {
         setReauth('code' in error && error.code === 'SESSION_NOT_FRESH');
@@ -36,10 +47,16 @@ export default function ConnectGoogle() {
   }
 
   return (
-    <div className="grid justify-items-start gap-2 sm:justify-items-end">
-      <Button size="ws-sm" variant="ws-secondary" disabled={pending} onClick={connect}>
+    <div className={block ? 'grid gap-2' : 'grid justify-items-start gap-2 sm:justify-items-end'}>
+      <Button
+        size={block ? 'ws' : 'ws-sm'}
+        variant="ws-secondary"
+        disabled={pending}
+        onClick={connect}
+        className={block ? 'w-full' : undefined}
+      >
         {pending ? <Loader2 aria-hidden className="motion-safe:animate-spin" /> : <FcGoogle aria-hidden />}
-        <span>{pending ? 'Connecting…' : 'Connect Google'}</span>
+        <span>{pending ? 'Connecting…' : label}</span>
       </Button>
       {message &&
         (reauth ? (

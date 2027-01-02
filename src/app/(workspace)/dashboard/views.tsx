@@ -4,7 +4,6 @@ import OfficerAvatar from '@/components/OfficerAvatar';
 import { Badge } from '@/components/ui/badge';
 import { LinkButton } from '@/components/ui/button';
 import { EmptyState } from '@/components/workspace/EmptyState';
-import { InlineAlert } from '@/components/workspace/InlineAlert';
 import { PageHeader } from '@/components/workspace/PageHeader';
 import { Panel, PanelHeader, SettingsRow } from '@/components/workspace/Panel';
 import { emailDeliveryAvailable } from '@/lib/officers/auth-mail';
@@ -14,9 +13,13 @@ import type { SignInMethods } from '@/lib/officers/methods';
 import ConnectGoogle from '../officers/ConnectGoogle';
 import DisconnectMethod from '../officers/DisconnectMethod';
 import ResetPasswordDialog from '../officers/ResetPasswordDialog';
-import DismissibleNotice from './DismissibleNotice';
+import FlashToast from './FlashToast';
 import EditorList from './EditorList';
 import SignOutButton from './SignOutButton';
+
+// stable arrays, so the toast effect doesn't re-run on every render
+const SUCCESS_PARAMS = ['updated', 'connected', 'disconnected'];
+const ERROR_PARAMS = ['accountError'];
 
 const roleLabel = (role: OfficerRole) => role.charAt(0).toUpperCase() + role.slice(1);
 
@@ -88,15 +91,13 @@ export function AccountView({
     <div className="max-w-3xl">
       <PageHeader title="Account" description="Your profile and the ways you can sign in to the workspace." />
 
-      {successNotice && (
-        <DismissibleNotice tone="success" clearParams={['updated', 'connected', 'disconnected']} className="mb-4">
-          {successNotice}
-        </DismissibleNotice>
-      )}
+      {successNotice && <FlashToast tone="success" message={successNotice} clearParams={SUCCESS_PARAMS} />}
       {accountError && !methods.google && (
-        <DismissibleNotice tone="error" clearParams={['accountError']} className="mb-4">
-          Couldn’t connect Google. Choose the Google account that uses {email}.
-        </DismissibleNotice>
+        <FlashToast
+          tone="error"
+          message={`Couldn’t connect Google. Choose the Google account that uses ${email}.`}
+          clearParams={ERROR_PARAMS}
+        />
       )}
 
       <div className="grid gap-6">
@@ -117,11 +118,6 @@ export function AccountView({
             </div>
             <SignOutButton />
           </div>
-          {role === 'visitor' && (
-            <InlineAlert tone="locked" live={false} flush className="border-t border-b-0">
-              Visitors can view listings but can’t make changes. Ask a workspace admin to upgrade your role.
-            </InlineAlert>
-          )}
         </Panel>
 
         <Panel aria-labelledby="methods-heading">
@@ -198,7 +194,7 @@ export function MembersView({ editors, currentEmail }: { editors: OfficerMember[
         title="Members"
         count={editors.length}
         countLabel={editors.length === 1 ? 'member' : 'members'}
-        description="Invite officers and choose what they can do. Admins manage members; Editors publish listings; Visitors can only view."
+        description="Invite officers and choose what they can do. Admins manage members; Editors create and publish listings."
       />
       <Panel aria-labelledby="invite-heading">
         <EditorList

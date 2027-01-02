@@ -7,6 +7,7 @@ import { officerAuthClient } from '@/app/(workspace)/officers/AuthClient';
 import { isOfficerEmail } from '@/lib/officers/email';
 import OfficerAvatar from '@/components/OfficerAvatar';
 import { Button } from '@/components/ui/button';
+import { toast } from '@/components/ui/sonner';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,28 +20,23 @@ import {
 
 export default function OfficerMenu() {
   const { data } = officerAuthClient.useSession();
-  const [error, setError] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const user = data?.user;
 
   if (!user?.emailVerified || !isOfficerEmail(user.email)) return null;
 
   async function signOut() {
-    setError(false);
     setSigningOut(true);
     try {
       const { error } = await officerAuthClient.signOut();
-      if (error) {
-        setError(true);
-        setSigningOut(false);
-      } else {
+      if (!error) {
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load drops cached workspace data after an auth change
         window.location.assign('/dashboard/sign-in');
+        return;
       }
-    } catch {
-      setError(true);
-      setSigningOut(false);
-    }
+    } catch {}
+    setSigningOut(false);
+    toast.error('Unable to sign out. Try again.');
   }
 
   return (
@@ -81,14 +77,6 @@ export default function OfficerMenu() {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      {error && (
-        <p
-          role="alert"
-          className="absolute top-full right-0 z-[1001] mt-2 w-max max-w-64 rounded-lg border border-destructive/25 bg-background px-3 py-2 text-xs text-destructive shadow-md"
-        >
-          Unable to sign out. Try again.
-        </p>
-      )}
     </div>
   );
 }

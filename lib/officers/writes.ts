@@ -20,6 +20,8 @@ type WriteOptions = {
    * more, so the caller can remove the stored object.
    */
   onImageReleased?: (url: string) => void;
+  /** Called after commit with the saved listing's id. */
+  onSaved?: (id: number) => void;
 };
 
 export const COVER_IMAGE_MIGRATION_MESSAGE =
@@ -29,7 +31,7 @@ export const DELETE_MIGRATION_MESSAGE =
 export const ROLE_CHANGED_MESSAGE =
   'This member’s role changed since you opened the page. Refresh to see their current role.';
 export const ROLE_MIGRATION_MESSAGE =
-  'Admin and Visitor roles need a database update (migration 07). Invite as Editor for now, or ask a site admin to apply the latest officer migrations.';
+  'The Admin role needs a database update (migration 07). Invite as Editor for now, or ask a site admin to apply the latest officer migrations.';
 
 /**
  * Column privileges the runtime role holds. Migrations 07–09 add grants the
@@ -85,6 +87,7 @@ export async function writeListing(
   values: ListingValues,
   options: WriteOptions = {}
 ) {
+  let savedId: number | null = null;
   const outcome = await officerDatabase().transaction(async (tx) => {
     if (!(await editorCanWriteListings(tx, officer))) return { saved: false, released: null };
 
@@ -112,6 +115,7 @@ export async function writeListing(
         .where(and(eq(listings.id, id), eq(listings.kind, writable.kind)))
         .returning({ id: listings.id });
       if (!saved) return { saved: false, released: null };
+      savedId = saved.id;
 
       const replaced =
         'image_url' in writable && previous.image_url && previous.image_url !== writable.image_url
@@ -138,10 +142,13 @@ export async function writeListing(
               (${writable.kind}, ${writable.title}, ${writable.description}, ${writable.start_date}, ${writable.end_date}, ${writable.time_label}, ${writable.location}, ${writable.link}, ${writable.published})
             returning id
           `);
+    const insertedId = Number((inserted.rows[0] as { id?: unknown } | undefined)?.id);
+    if (Number.isInteger(insertedId)) savedId = insertedId;
     return { saved: inserted.rows.length > 0, released: null };
   });
 
   if (outcome.saved && outcome.released) options.onImageReleased?.(outcome.released);
+  if (outcome.saved && savedId !== null) options.onSaved?.(savedId);
   return outcome.saved;
 }
 

@@ -34,7 +34,6 @@ export function useImageUpload({
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const pendingUploadRef = useRef<PendingUpload | null>(null);
-  const savedRef = useRef(false);
   const mountedRef = useRef(true);
 
   const deleteUpload = useCallback(
@@ -60,7 +59,8 @@ export function useImageUpload({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      if (!savedRef.current) discardPendingUpload();
+      // only an upload no save has claimed yet (markSaved clears it)
+      discardPendingUpload();
     };
   }, [discardPendingUpload]);
 
@@ -112,9 +112,8 @@ export function useImageUpload({
     onChange?.();
   }
 
-  /** call once the record that uses `url` has been saved */
+  /** call once the record that uses `url` has been saved; later uploads are tracked (and cleaned up) again */
   function markSaved() {
-    savedRef.current = true;
     pendingUploadRef.current = null;
   }
 

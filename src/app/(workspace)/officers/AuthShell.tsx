@@ -7,6 +7,7 @@ export default function AuthShell({
   title,
   description,
   back = { href: '/', label: 'Website home' },
+  headerAction,
   icon,
   footer,
   children,
@@ -15,6 +16,8 @@ export default function AuthShell({
   title?: string;
   description?: React.ReactNode;
   back?: { href: string; label: string };
+  /** replaces the back link, e.g. a sign-out button on a screen that must be finished first */
+  headerAction?: React.ReactNode;
   icon?: React.ReactNode;
   footer?: React.ReactNode;
   children: React.ReactNode;
@@ -22,9 +25,11 @@ export default function AuthShell({
   return (
     <div className="flex min-h-svh flex-col bg-ws-canvas">
       <header className="flex h-14 items-center px-2 sm:px-4">
-        <LinkButton href={back.href} variant="ws-ghost" size="ws">
-          <ArrowLeft aria-hidden /> {back.label}
-        </LinkButton>
+        {headerAction ?? (
+          <LinkButton href={back.href} variant="ws-ghost" size="ws">
+            <ArrowLeft aria-hidden /> {back.label}
+          </LinkButton>
+        )}
       </header>
 
       <main className="flex flex-1 flex-col items-center px-4 pt-6 pb-16 sm:justify-center sm:pt-0">

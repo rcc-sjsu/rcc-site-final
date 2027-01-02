@@ -68,8 +68,8 @@ export default function SetupLinkForm() {
   return (
     <div className="grid gap-4">
       <p className="text-center text-[13px] leading-5 text-ws-muted">
-        Continue to sign in and choose a password for your invited address. The link works once and expires 15 minutes
-        after it was sent.
+        Continue to set up how you’ll sign in: a password or Google. The link works once, and you’ll need to finish
+        setup before you can open the workspace.
       </p>
       <Button type="button" variant="ws-primary" size="ws" className="w-full" disabled={pending} onClick={redeem}>
         {pending && <Loader2 aria-hidden className="motion-safe:animate-spin" />}
