@@ -2,12 +2,12 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 import { House } from 'lucide-react';
 import type { OfficerRole } from '@/lib/officers/email';
 import { cn } from '@/lib/utils';
 import AccountMenu from './AccountMenu';
-import { resolveView, viewHref, workspaceNavigation } from './navigation';
+import { viewHref, workspaceNavigation } from './navigation';
+import { useWorkspaceView } from './useWorkspaceView';
 
 const itemClass =
   'flex h-11 items-center gap-2.5 rounded-[var(--ws-radius)] px-2.5 text-sm font-medium text-ws-muted transition-colors duration-100 hover:bg-ws-hover hover:text-ws-text motion-reduce:transition-none md:h-8 md:text-[13px] [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-ws-icon';
@@ -15,7 +15,7 @@ const activeClass = 'bg-ws-selected text-ws-text hover:bg-ws-selected [&_svg]:te
 
 /**
  * Sidebar contents, shared by the desktop sidebar and the mobile drawer. A client component so the active item
- * follows ?view= without re-rendering the layout.
+ * follows the URL without re-rendering the layout.
  */
 export default function WorkspaceNav({
   role,
@@ -28,7 +28,7 @@ export default function WorkspaceNav({
   name?: string | null;
   image?: string | null;
 }) {
-  const view = resolveView(useSearchParams().get('view'));
+  const view = useWorkspaceView();
   const items = workspaceNavigation.filter((item) => !item.adminOnly || role === 'admin');
   const groups = [
     { key: 'content', label: 'Content', items: items.filter((item) => item.group === 'content') },
@@ -88,7 +88,7 @@ export default function WorkspaceNav({
 
 /** "RCC Workspace / Events" label in the mobile top bar. */
 export function CurrentViewLabel() {
-  const view = resolveView(useSearchParams().get('view'));
+  const view = useWorkspaceView();
   const current = workspaceNavigation.find((item) => item.key === view) ?? workspaceNavigation[0];
   return <span className="font-normal text-ws-muted">/ {current.label}</span>;
 }

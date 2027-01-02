@@ -25,7 +25,7 @@ function revalidateAmbassadorPages() {
 
 export async function saveAmbassador(_: FormResult, form: FormData): Promise<FormResult> {
   const access = await requireOfficerAccess();
-  if (!canEditListings(access.role)) return { message: 'Visitors have read-only access.' };
+  if (!canEditListings(access.role)) return { message: 'You don’t have permission to edit.' };
   const parsed = validateAmbassadorForm(form);
   if (!parsed.data) return parsed.error;
 
@@ -49,7 +49,7 @@ export async function saveAmbassador(_: FormResult, form: FormData): Promise<For
 
 export async function deleteAmbassador(_: FormResult, form: FormData): Promise<FormResult> {
   const access = await requireOfficerAccess();
-  if (!canEditListings(access.role)) return { message: 'Visitors have read-only access.' };
+  if (!canEditListings(access.role)) return { message: 'You don’t have permission to edit.' };
   const parsed = validateAmbassadorDeleteForm(form);
   if (!parsed.data) return parsed.error;
 

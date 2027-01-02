@@ -1,4 +1,4 @@
-export const OFFICER_ROLES = ['admin', 'editor', 'visitor'] as const;
+export const OFFICER_ROLES = ['admin', 'editor'] as const;
 export type OfficerRole = (typeof OFFICER_ROLES)[number];
 
 export const PROTECTED_ADMIN_EMAILS = ['om.shah@sjsu.edu', 'rcc.sjsu@gmail.com'] as const;

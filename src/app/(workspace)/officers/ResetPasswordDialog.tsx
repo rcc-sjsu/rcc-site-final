@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { FormField } from '@/components/workspace/FormField';
 import { InlineAlert } from '@/components/workspace/InlineAlert';
+import { toast } from '@/components/ui/sonner';
 import { officerAuthClient } from './AuthClient';
 import { CONFIRM_MISMATCH, PasswordInput } from './OfficerForms';
 
@@ -30,7 +31,7 @@ export default function ResetPasswordDialog({ email, emailDelivery }: { email: s
   const [showNext, setShowNext] = useState(false);
   const [pending, setPending] = useState(false);
   const [sendingLink, setSendingLink] = useState(false);
-  const [feedback, setFeedback] = useState<{ tone: 'error' | 'info'; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: 'error'; text: string } | null>(null);
   const [fieldError, setFieldError] = useState<{
     field: 'currentPassword' | 'newPassword' | 'confirmPassword';
     text: string;
@@ -109,11 +110,8 @@ export default function ResetPasswordDialog({ email, emailDelivery }: { email: s
         email,
         redirectTo: '/dashboard/sign-in?reset=1',
       });
-      setFeedback(
-        error
-          ? { tone: 'error', text: error.message ?? 'Could not send a reset link.' }
-          : { tone: 'info', text: 'Check your inbox for a password reset link.' }
-      );
+      if (error) setFeedback({ tone: 'error', text: error.message ?? 'Could not send a reset link.' });
+      else toast.success('Check your inbox for a password reset link.');
     } catch {
       setFeedback({ tone: 'error', text: 'Could not send a reset link. Try again.' });
     } finally {
@@ -224,9 +222,7 @@ export default function ResetPasswordDialog({ email, emailDelivery }: { email: s
               )}
             </FormField>
 
-            {feedback && (
-              <InlineAlert tone={feedback.tone === 'error' ? 'error' : 'success'}>{feedback.text}</InlineAlert>
-            )}
+            {feedback && <InlineAlert tone="error">{feedback.text}</InlineAlert>}
 
             <div className="grid gap-1 border-t border-ws-border pt-3">
               <p className="text-[13px] font-medium text-ws-text">Forgot your current password?</p>

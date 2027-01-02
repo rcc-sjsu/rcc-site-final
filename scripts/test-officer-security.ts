@@ -338,19 +338,15 @@ async function main() {
     );
     assert.deepEqual(releasedImages, [coverA, coverB], 'deleting a listing releases its cover image');
 
-    // Visitors cannot write listings, even through the helpers
-    assert.equal(await changeEditorAccess('admin@sjsu.edu', 'editor1@sjsu.edu', 'set-role', 'visitor', 'editor'), true);
-    assert.equal(
-      await writeListing('editor1@sjsu.edu', null, { ...scratchValues, image_url: '' }),
-      false,
-      'visitor must not create listings'
+    // Visitor was removed (migration 18): the database refuses the role outright
+    await expectPgError(
+      () => owner.query(`update public.rcc_editors set role = 'visitor' where email = 'editor1@sjsu.edu'`),
+      'visitor role on rcc_editors'
     );
-    assert.equal(
-      await removeListing('editor1@sjsu.edu', listingRow.rows[0].id, 'event'),
-      false,
-      'visitor must not delete listings'
+    await expectPgError(
+      () => owner.query(`insert into public.rcc_editors (email, role) values ('visitor@sjsu.edu', 'visitor')`),
+      'inviting a visitor'
     );
-    assert.equal(await changeEditorAccess('admin@sjsu.edu', 'editor1@sjsu.edu', 'set-role', 'editor', 'visitor'), true);
 
     // Protected admins and self-lockout are rejected by the helpers
     assert.equal(await changeEditorAccess('admin@sjsu.edu', 'om.shah@sjsu.edu', 'revoke'), false);
@@ -359,7 +355,7 @@ async function main() {
       false
     );
     assert.equal(await changeEditorAccess('admin@sjsu.edu', 'admin@sjsu.edu', 'revoke'), false);
-    assert.equal(await changeEditorAccess('admin@sjsu.edu', 'admin@sjsu.edu', 'set-role', 'visitor', 'admin'), false);
+    assert.equal(await changeEditorAccess('admin@sjsu.edu', 'admin@sjsu.edu', 'set-role', 'editor', 'admin'), false);
     assert.equal(await changeEditorAccess('editor1@sjsu.edu', 'editor2@sjsu.edu', 'invite', 'admin'), false);
 
     // Denied privileges for rcc_officer_runtime
@@ -541,14 +537,14 @@ async function main() {
     );
     assert.equal(await changeEditorAccess('admin@sjsu.edu', 'race@example.org', 'revoke', 'editor', 'editor'), true);
 
-    // Upgrade path: a database at migration 16 gets exactly 17, then nothing more.
+    // Upgrade path: a database at migration 16 gets exactly 17 and 18, then nothing more; its Visitors become Editors.
     await owner.query('create database rcc_upgrade_check');
     const upgradeUri = `postgresql://postgres:synthetic-owner-password@127.0.0.1:${PG_PORT}/rcc_upgrade_check`;
     const upgradeClient = new pg.Client({ connectionString: upgradeUri });
     await upgradeClient.connect();
     const runnerSource = await readFile(join(process.cwd(), 'scripts/migrate-officers.mjs'), 'utf8');
     const ordered = [...runnerSource.matchAll(/'(\d+a?_[a-z0-9_]+\.sql)'/g)].map((match) => match[1]);
-    const upTo16 = [...new Set(ordered)].filter((name) => !name.startsWith('17_'));
+    const upTo16 = [...new Set(ordered)].filter((name) => !name.startsWith('17_') && !name.startsWith('18_'));
     for (const migration of ['00_students.sql', '01_ambassadors.sql', '02_public_ambassadors_view.sql', ...upTo16]) {
       await upgradeClient.query(await readFile(join(process.cwd(), 'supabase/migrations', migration), 'utf8'));
     }
@@ -556,13 +552,24 @@ async function main() {
       `insert into public.rcc_auth_user (id, name, email, "emailVerified", "createdAt", "updatedAt")
        values ('upgrade-admin', 'Om', 'om.shah@sjsu.edu', true, now(), now())`
     );
+    await upgradeClient.query(
+      `insert into public.rcc_editors (email, role) values ('old.visitor@sjsu.edu', 'visitor')`
+    );
     await upgradeClient.end();
     assert.equal(
       await runMigrateScript('auto', upgradeUri),
-      'Applied migrations: 17_officer_invitation_binding.sql',
-      'a database at 16 gets only migration 17'
+      'Applied migrations: 17_officer_invitation_binding.sql, 18_officer_remove_visitor.sql',
+      'a database at 16 gets only migrations 17 and 18'
     );
     assert.equal(await runMigrateScript('auto', upgradeUri), 'Database is already up to date.');
+    const upgraded = new pg.Client({ connectionString: upgradeUri });
+    await upgraded.connect();
+    assert.deepEqual(
+      (await upgraded.query(`select role from public.rcc_editors where email = 'old.visitor@sjsu.edu'`)).rows,
+      [{ role: 'editor' }],
+      'migration 18 turns Visitors into Editors'
+    );
+    await upgraded.end();
     await owner.query('drop database rcc_upgrade_check');
 
     // -----------------------------------------------------------------------
@@ -732,7 +739,7 @@ async function main() {
 
     // An invited address Google doesn't host can't create its account through Google:
     // a former holder of a reassigned mailbox could still have it "verified" there.
-    assert.equal(await changeEditorAccess('admin@sjsu.edu', 'outside.officer@example.org', 'invite', 'visitor'), true);
+    assert.equal(await changeEditorAccess('admin@sjsu.edu', 'outside.officer@example.org', 'invite', 'editor'), true);
     const outsideCb = await runGoogleOAuthFlow({
       email: 'outside.officer@example.org',
       email_verified: true,
@@ -751,7 +758,7 @@ async function main() {
       sub: 'sub-personal',
     });
     assert.ok(uninvitedPersonalCb.headers.get('location')?.includes('error=officer_identity_not_allowed'));
-    assert.equal(await changeEditorAccess('admin@sjsu.edu', 'friend.officer@gmail.com', 'invite', 'visitor'), true);
+    assert.equal(await changeEditorAccess('admin@sjsu.edu', 'friend.officer@gmail.com', 'invite', 'editor'), true);
     const personalCb = await runGoogleOAuthFlow({
       email: 'friend.officer@gmail.com',
       email_verified: true,
@@ -926,6 +933,44 @@ async function main() {
     ]);
     for (const res of setupResponses) assert.equal(res.status, 200);
     assert.equal(sentEmails.length, 1, 'concurrent setup requests across IPs must send exactly 1 email');
+
+    // Self-requested setup links stay short-lived, even if a client asks for
+    // the invitation lifetime; only the server's invite call gets a week and
+    // retires the address's earlier links.
+    const linkExpiries = async (email: string) =>
+      (
+        await owner.query<{ secs: number }>(
+          `select extract(epoch from "expiresAt" - now())::int as secs from public.rcc_auth_verification
+           where identifier like 'magic-link:%' and strpos(lower(value), $1) > 0 order by "expiresAt"`,
+          [`"email":"${email}"`]
+        )
+      ).rows.map((row) => row.secs);
+    assert.ok((await linkExpiries('setup-user@sjsu.edu')).every((secs) => secs <= 15 * 60));
+    await owner.query(`insert into public.rcc_editors (email, role) values ('invite-ttl@sjsu.edu', 'editor')`);
+    const clientInvite = await callAuth(
+      new Request(`${APP_ORIGIN}/api/auth/sign-in/magic-link`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: APP_ORIGIN, 'x-real-ip': '198.51.100.24' },
+        body: JSON.stringify({ email: 'invite-ttl@sjsu.edu', metadata: { invite: true } }),
+      })
+    );
+    assert.equal(clientInvite.status, 200);
+    const afterClientInvite = await linkExpiries('invite-ttl@sjsu.edu');
+    assert.equal(afterClientInvite.length, 1);
+    assert.ok(afterClientInvite[0] <= 15 * 60, 'an HTTP client must not extend a setup link');
+    await getOfficerAuth().api.signInMagicLink({
+      body: { email: 'invite-ttl@sjsu.edu', metadata: { invite: true } },
+      headers: new Headers({ origin: APP_ORIGIN }),
+    });
+    const afterServerInvite = await linkExpiries('invite-ttl@sjsu.edu');
+    assert.equal(afterServerInvite.length, 1, 'a new invitation retires earlier setup links');
+    assert.ok(afterServerInvite[0] > 6 * 24 * 60 * 60, 'invitation links last a week');
+    // the client's request was emailed (the server's falls inside the recipient cooldown); keep later counts as before
+    const inviteEmails = sentEmails.splice(1);
+    assert.equal(inviteEmails.length, 1);
+    assert.match(inviteEmails[0].text, /expires in 1[45] minutes/);
+    await owner.query(`delete from public.rcc_auth_verification where strpos(lower(value), '"invite-ttl@') > 0`);
+    await owner.query(`delete from public.rcc_editors where email = 'invite-ttl@sjsu.edu'`);
 
     // Endpoints the officer UI never calls are closed at the route, whatever the session.
     for (const [method, path] of [

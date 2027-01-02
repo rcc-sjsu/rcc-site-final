@@ -3,7 +3,8 @@ import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/a
 import { magicLink } from 'better-auth/plugins';
 import { verifyGoogleIdToken } from 'better-auth/social-providers';
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { createHash } from 'node:crypto';
+import { and, eq, isNotNull, like, ne, sql } from 'drizzle-orm';
 import { emailDeliveryMode, queueOfficerAuthEmail } from './auth-mail';
 import {
   EMAIL_NOT_CONFIGURED,
@@ -16,7 +17,44 @@ import { editorRole, officerDatabase } from './db';
 import { isOfficerEmail, normalizeOfficerEmail } from './email';
 import { isSessionFresh, SENSITIVE_ACTION_MAX_SESSION_AGE_SECONDS } from './form-actions';
 import { isGoogleAuthoritativeEmail, verifiedGoogleOfficerEmail } from './google-identity';
-import { accounts, authSchema, editors, users } from './schema';
+import { accounts, authSchema, editors, users, verifications } from './schema';
+
+/** Setup links an officer asks for themselves (sign-in page, “First time?”). */
+export const SETUP_LINK_TTL_SECONDS = 15 * 60;
+/** Invitation links an admin sends (new invite or Resend invite). */
+export const INVITE_LINK_TTL_SECONDS = 7 * 24 * 60 * 60;
+
+/** How the magic-link plugin stores a token (storeToken: 'hashed'): SHA-256, base64url, no padding. */
+function storedMagicLinkIdentifier(token: string) {
+  return `magic-link:${createHash('sha256').update(token).digest('base64url')}`;
+}
+
+/**
+ * Gives a just-created invitation link the invitation lifetime and retires
+ * every other outstanding setup link for the address, so only the newest
+ * invitation works. Returns the link's expiry.
+ */
+async function extendInvitationLink(email: string, token: string) {
+  const identifier = storedMagicLinkIdentifier(token);
+  const emailFragment = JSON.stringify({ email: email.toLowerCase() }).slice(1, -1);
+  return officerDatabase().transaction(async (tx) => {
+    await tx
+      .delete(verifications)
+      .where(
+        and(
+          like(verifications.identifier, 'magic-link:%'),
+          ne(verifications.identifier, identifier),
+          sql`strpos(lower(${verifications.value}), ${emailFragment}) > 0`
+        )
+      );
+    const [row] = await tx
+      .update(verifications)
+      .set({ expiresAt: sql`statement_timestamp() + make_interval(secs => ${INVITE_LINK_TTL_SECONDS})` })
+      .where(eq(verifications.identifier, identifier))
+      .returning({ expiresAt: verifications.expiresAt });
+    return row?.expiresAt;
+  });
+}
 
 export const SESSION_NOT_FRESH_MESSAGE =
   'For your security, sign out and sign in again before connecting another sign-in method.';
@@ -195,13 +233,12 @@ function createOfficerAuth() {
         if (context.path === '/reset-password/:token') {
           throw new APIError('BAD_REQUEST', { message: 'Invalid password reset link.' });
         }
-        if (
-          context.path === '/sign-in/magic-link' &&
-          context.body &&
-          typeof context.body === 'object' &&
-          'name' in context.body
-        ) {
-          delete (context.body as Record<string, unknown>).name;
+        if (context.path === '/sign-in/magic-link' && context.body && typeof context.body === 'object') {
+          const body = context.body as Record<string, unknown>;
+          delete body.name;
+          // Only the server's own invite call (auth.api, no HTTP request) may
+          // mark a link as an invitation with the longer lifetime.
+          if (context.request) delete body.metadata;
         }
       }),
     },
@@ -213,9 +250,12 @@ function createOfficerAuth() {
     onAPIError: { throw: true, errorURL: new URL('/dashboard/sign-in', baseURL).href },
     plugins: [
       magicLink({
-        expiresIn: 900,
+        expiresIn: SETUP_LINK_TTL_SECONDS,
         storeToken: 'hashed',
-        sendMagicLink: async ({ email, token }) => {
+        sendMagicLink: async ({ email, token, metadata }) => {
+          const expiresAt =
+            (metadata?.invite === true ? await extendInvitationLink(email, token) : undefined) ??
+            new Date(Date.now() + SETUP_LINK_TTL_SECONDS * 1000);
           // Like reset links, the token rides in the fragment, which browsers
           // never send to a server: mail scanners that fetch the link can't
           // consume it, and it stays out of request logs. The page redeems
@@ -227,6 +267,7 @@ function createOfficerAuth() {
             email,
             secret,
             siteUrl: emailSiteUrl,
+            expiresAt,
             // No sign-in method yet: a new (or re-invited) member, so use the
             // invitation wording. Otherwise they asked for a setup link.
             kind: async (recipient) => {

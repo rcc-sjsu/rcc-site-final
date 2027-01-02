@@ -1,9 +1,9 @@
 'use client';
 
-import { useActionState, useRef, useState } from 'react';
-import { Loader2, Lock, MoreHorizontal, UserMinus, UsersRound } from 'lucide-react';
+import { useActionState, useCallback, useMemo, useRef, useState } from 'react';
+import type { ColumnDef, FilterFn } from '@tanstack/react-table';
+import { Loader2, Lock, MailPlus, MoreHorizontal, Search, SearchX, UserMinus, UsersRound, X } from 'lucide-react';
 import OfficerAvatar from '@/components/OfficerAvatar';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -20,61 +20,62 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { DataTable, DataTableColumnHeader } from '@/components/workspace/data-table';
 import { EmptyState } from '@/components/workspace/EmptyState';
-import { InlineAlert } from '@/components/workspace/InlineAlert';
 import { PanelHeader } from '@/components/workspace/Panel';
+import { toast } from '@/components/ui/sonner';
+import { promiseToast, reauthToast } from '@/components/workspace/promise-toast';
 import { isProtectedAdminEmail, type OfficerRole } from '@/lib/officers/email';
 import type { OfficerMember } from '@/lib/officers/members';
-import { updateEditor, type FormResult } from '../officers/actions';
+import { resendInvitation, updateEditor, type FormResult } from '../officers/actions';
 import { EditorForm, RevokeAccessDialog, type MemberFeedback } from '../officers/OfficerForms';
-import ReauthAlert from '../officers/ReauthAlert';
 import RoleDropdown from '../officers/RoleDropdown';
 import { cn } from '@/lib/utils';
 
-const roleLabel: Record<OfficerRole, string> = { admin: 'Admin', editor: 'Editor', visitor: 'Visitor' };
+const roleLabel: Record<OfficerRole, string> = { admin: 'Admin', editor: 'Editor' };
 
-function RoleSelect({
-  email,
-  role,
-  onFeedback,
-}: {
-  email: string;
-  role: OfficerRole;
-  onFeedback: (feedback: MemberFeedback) => void;
-}) {
+// fixed time zone, so the server render and hydration agree
+const linkExpiryFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Los_Angeles',
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+
+function InviteLinkStatus({ linkExpiresAt }: { linkExpiresAt: string | null }) {
+  return (
+    <span className="text-xs text-ws-muted">
+      <span className="sr-only">Account pending: they haven’t set up a sign-in method yet. </span>
+      {linkExpiresAt
+        ? `Invited · link expires ${linkExpiryFormat.format(new Date(linkExpiresAt))}`
+        : 'Invited · link expired, resend the invite'}
+    </span>
+  );
+}
+
+function RoleSelect({ email, role }: { email: string; role: OfficerRole }) {
   const formRef = useRef<HTMLFormElement>(null);
   const roleInputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  /** a change into or out of Admin waits here for confirmation; Editor ↔ Visitor applies straight away */
+  /** every change is into or out of Admin, so it waits here for confirmation */
   const [pendingRole, setPendingRole] = useState<OfficerRole | null>(null);
-  /** the role to go back to if the change that's in flight gets undone (Editor ↔ Visitor only) */
-  const undoRoleRef = useRef<{ to: OfficerRole; expected: OfficerRole } | null>(null);
   const expectedRoleRef = useRef<HTMLInputElement>(null);
   const [, action, pending] = useActionState(
     async (previous: FormResult, form: FormData) => {
-      const undoTo = undoRoleRef.current;
-      undoRoleRef.current = null;
-      const result = await updateEditor(previous, form);
+      const result = await promiseToast(updateEditor(previous, form), { loading: `Updating ${email}’s role…` });
       setPendingRole(null);
-      onFeedback({
-        tone: result.success ? 'success' : 'error',
-        text: result.message,
-        reauth: result.reauth,
-        // Undo only succeeds if the member still has the role this change wrote;
-        // the server rejects it if another admin has changed it since.
-        undo: result.success && undoTo ? () => submitRole(undoTo.to, null, undoTo.expected) : undefined,
-      });
       return result;
     },
     { message: '' }
   );
 
-  function submitRole(nextRole: OfficerRole, undoTo: OfficerRole | null = null, expected: OfficerRole = role) {
+  function submitRole(nextRole: OfficerRole) {
     if (!roleInputRef.current || !expectedRoleRef.current || !formRef.current?.isConnected) return;
-    onFeedback(null);
-    undoRoleRef.current = undoTo ? { to: undoTo, expected: nextRole } : null;
     roleInputRef.current.value = nextRole;
-    expectedRoleRef.current.value = expected;
+    // the server applies the change only if the member still has the role shown here
+    expectedRoleRef.current.value = role;
     formRef.current.requestSubmit();
   }
 
@@ -93,9 +94,7 @@ function RoleSelect({
           disabled={pending}
           ariaLabel={`Role for ${email}`}
           onValueChange={(nextRole) => {
-            if (nextRole === role) return;
-            if (nextRole === 'admin' || role === 'admin') setPendingRole(nextRole);
-            else submitRole(nextRole, role);
+            if (nextRole !== role) setPendingRole(nextRole);
           }}
         />
       </div>
@@ -119,7 +118,7 @@ function RoleSelect({
               <span className="font-medium break-all text-ws-text">{email}</span>{' '}
               {grantingAdmin
                 ? 'will be able to invite and remove members and change anyone’s role.'
-                : `will become ${pendingRole === 'visitor' ? 'a Visitor' : 'an Editor'} and can no longer manage members.`}
+                : 'will become an Editor and can no longer manage members.'}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="border-ws-border bg-ws-subtle">
@@ -146,15 +145,27 @@ function RoleSelect({
 function MemberActions({
   email,
   role,
+  pendingInvite,
   onRevoked,
 }: {
   email: string;
   role: OfficerRole;
+  /** no sign-in method yet: offer Resend invite */
+  pendingInvite: boolean;
   onRevoked: (message: string) => void;
 }) {
   const [revokeOpen, setRevokeOpen] = useState(false);
   const openAfterClose = useRef(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const [resending, setResending] = useState(false);
+
+  async function resend() {
+    setResending(true);
+    const form = new FormData();
+    form.set('email', email);
+    await promiseToast(resendInvitation({ message: '' }, form), { loading: `Sending a new invite to ${email}…` });
+    setResending(false);
+  }
 
   return (
     <>
@@ -182,6 +193,16 @@ function MemberActions({
           <MoreHorizontal aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent data-workspace="" align="end" className="w-48 p-1 shadow-ws-overlay">
+          {pendingInvite && (
+            <DropdownMenuItem
+              className="min-h-11 text-[13px] sm:min-h-8"
+              disabled={resending}
+              onClick={() => void resend()}
+            >
+              {resending ? <Loader2 aria-hidden className="motion-safe:animate-spin" /> : <MailPlus aria-hidden />}
+              {resending ? 'Sending…' : 'Resend invite'}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             variant="destructive"
             className="min-h-11 text-[13px] sm:min-h-8"
@@ -204,6 +225,14 @@ function MemberActions({
   );
 }
 
+type MemberRow = OfficerMember & { isYou: boolean; protectedAdmin: boolean; editable: boolean };
+
+const matchesSearch: FilterFn<MemberRow> = (row, _columnId, query: string) => {
+  const needle = query.trim().toLowerCase();
+  const { name, email, role } = row.original;
+  return !needle || [name ?? '', email, roleLabel[role]].some((text) => text.toLowerCase().includes(needle));
+};
+
 export default function EditorList({
   editors,
   currentEmail,
@@ -214,9 +243,107 @@ export default function EditorList({
   /** server-rendered text shown above the invite form */
   inviteIntro?: React.ReactNode;
 }) {
-  // one feedback channel for the whole panel: invites, role changes and removals all report here
-  const [feedback, setFeedback] = useState<MemberFeedback>(null);
-  const list = useRef<HTMLUListElement>(null);
+  // Invite results show as toasts; role changes and resends use promise toasts (see promise-toast.ts). A session too
+  // old for access changes gets a lasting toast with a “Sign in again” action.
+  const setFeedback = useCallback((feedback: MemberFeedback) => {
+    if (!feedback) return;
+    if (feedback.reauth) return reauthToast(feedback.text);
+    if (feedback.tone === 'success') toast.success(feedback.text);
+    else toast.error(feedback.text);
+  }, []);
+  const list = useRef<HTMLTableElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [search, setSearch] = useState('');
+
+  const rows = useMemo<MemberRow[]>(
+    () =>
+      editors.map((member) => {
+        const protectedAdmin = isProtectedAdminEmail(member.email);
+        const isYou = Boolean(currentEmail && member.email.toLowerCase() === currentEmail.toLowerCase());
+        return { ...member, isYou, protectedAdmin, editable: !isYou && !protectedAdmin };
+      }),
+    [editors, currentEmail]
+  );
+
+  const columns = useMemo<ColumnDef<MemberRow>[]>(
+    () => [
+      {
+        id: 'member',
+        accessorFn: (member) => (member.name || member.email).toLowerCase(),
+        header: ({ column }) => <DataTableColumnHeader column={column} title="Member" />,
+        enableHiding: false,
+        meta: {
+          headClassName: 'pl-4 sm:pl-5',
+          cellClassName: 'py-2.5 pl-4 whitespace-normal max-sm:w-full max-sm:pt-3 max-sm:pr-4 max-sm:pb-0 sm:pl-5',
+        },
+        cell: ({ row: { original: member } }) => (
+          <div className="flex min-w-0 items-center gap-3">
+            <OfficerAvatar email={member.email} name={member.name} image={member.image} size="sm" />
+            <span className="grid min-w-0">
+              <span className={cn('text-sm [overflow-wrap:anywhere] text-ws-text', member.name && 'font-medium')}>
+                {member.name || member.email}
+                {member.isYou && <span className="ml-1.5 text-xs font-normal text-ws-muted">(you)</span>}
+              </span>
+              {member.name && <span className="text-xs [overflow-wrap:anywhere] text-ws-muted">{member.email}</span>}
+              {member.status === 'invited' && <InviteLinkStatus linkExpiresAt={member.linkExpiresAt} />}
+            </span>
+          </div>
+        ),
+      },
+      {
+        id: 'role',
+        // Admins first when sorted ascending
+        accessorFn: (member) => (member.protectedAdmin ? 'admin' : member.role),
+        header: ({ column }) => <DataTableColumnHeader column={column} title="Role" />,
+        enableHiding: false,
+        meta: {
+          headClassName: 'w-32 sm:w-40',
+          // phones: starts under the name (16px padding + 24px avatar + 12px gap)
+          cellClassName: 'max-sm:flex max-sm:min-h-11 max-sm:flex-1 max-sm:items-center max-sm:py-1 max-sm:pl-[52px]',
+        },
+        cell: ({ row: { original: member } }) =>
+          member.isYou || member.protectedAdmin ? (
+            // the server refuses self-demotion and self-removal, and protected admins can't be changed
+            <span
+              className="inline-flex items-center gap-1.5 text-[13px] text-ws-text"
+              title={
+                member.protectedAdmin ? 'Protected: this admin can’t be changed' : 'You can’t change your own role'
+              }
+            >
+              {member.protectedAdmin ? 'Admin' : roleLabel[member.role]}
+              {member.protectedAdmin && <Lock aria-hidden className="size-3 text-ws-icon" />}
+              <span className="sr-only">
+                {member.protectedAdmin
+                  ? ', protected: this admin’s role and access can’t be changed'
+                  : ', your own role'}
+              </span>
+            </span>
+          ) : (
+            <RoleSelect email={member.email} role={member.role} />
+          ),
+      },
+      {
+        id: 'actions',
+        enableSorting: false,
+        enableHiding: false,
+        header: () => <span className="sr-only">Actions</span>,
+        meta: { headClassName: 'w-10 pr-2 sm:w-12 sm:pr-5', cellClassName: 'pr-2 text-right max-sm:py-1 sm:pr-5' },
+        cell: ({ row: { original: member } }) =>
+          member.editable && (
+            <MemberActions
+              email={member.email}
+              role={member.role}
+              pendingInvite={member.status === 'invited'}
+              onRevoked={(message) => {
+                toast.success(message);
+                requestAnimationFrame(() => list.current?.focus());
+              }}
+            />
+          ),
+      },
+    ],
+    []
+  );
 
   return (
     <>
@@ -225,112 +352,89 @@ export default function EditorList({
         <EditorForm onFeedback={setFeedback} />
       </PanelHeader>
 
-      <div aria-live="polite" aria-atomic="true">
-        {feedback?.reauth ? (
-          <ReauthAlert message={feedback.text} />
-        ) : (
-          feedback && (
-            <InlineAlert
-              tone={feedback.tone}
-              live={false}
-              flush
-              onDismiss={() => setFeedback(null)}
-              action={
-                feedback.undo && (
-                  <Button type="button" variant="ws-secondary" size="ws-sm" onClick={feedback.undo}>
-                    Undo
-                  </Button>
-                )
-              }
-            >
-              {feedback.text}
-            </InlineAlert>
-          )
-        )}
-      </div>
-
-      <div className="flex items-center justify-between border-b border-ws-border px-4 py-2 text-xs font-medium text-ws-muted sm:px-5">
-        <h2 id="members-heading">Members</h2>
-        <span aria-hidden className="max-sm:hidden">
-          Role
-        </span>
-      </div>
+      <h2 id="members-heading" className="sr-only">
+        Members
+      </h2>
 
       {editors.length ? (
-        <ul
+        <DataTable
           ref={list}
           tabIndex={-1}
           aria-labelledby="members-heading"
-          className="divide-y divide-ws-border outline-none"
-        >
-          {editors.map(({ email, role, name, image, status }) => {
-            const protectedAdmin = isProtectedAdminEmail(email);
-            const isYou = Boolean(currentEmail && email.toLowerCase() === currentEmail.toLowerCase());
-            const editable = !isYou && !protectedAdmin;
-            return (
-              <li
-                key={email}
-                className={cn(
-                  'flex flex-col gap-2 px-4 py-3 sm:min-h-13 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:py-2',
-                  // only rows with controls get a hover state; read-only rows stay still
-                  editable && 'hover:bg-ws-hover'
+          className="outline-none"
+          columns={columns}
+          data={rows}
+          getRowId={(member) => member.email}
+          globalFilter={search}
+          globalFilterFn={matchesSearch}
+          // phones: no column headings; each row stacks the member over their role
+          hideHeaderOnMobile
+          // only rows with controls get a hover state; read-only rows stay still
+          rowClassName={(row) =>
+            cn('max-sm:flex max-sm:flex-wrap max-sm:items-center', !row.original.editable && 'hover:bg-transparent')
+          }
+          toolbar={() => (
+            <div className="border-b border-ws-border bg-ws-subtle p-2">
+              <div className="relative min-w-0 sm:w-64">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ws-icon sm:left-2.5 sm:size-3.5"
+                  aria-hidden
+                />
+                <Input
+                  ref={searchRef}
+                  aria-label="Search members"
+                  placeholder="Search members…"
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape' && search) {
+                      event.preventDefault();
+                      setSearch('');
+                    }
+                  }}
+                  className="h-11 rounded-[var(--ws-radius)] border-ws-input-border bg-ws-surface pr-10 pl-9 text-base shadow-none placeholder:text-ws-muted sm:h-9 sm:pl-8 sm:text-[13px] [&::-webkit-search-cancel-button]:hidden"
+                />
+                {search && (
+                  <Button
+                    type="button"
+                    size="ws-icon-sm"
+                    variant="ws-ghost"
+                    aria-label="Clear search"
+                    className="absolute top-1/2 right-0 -translate-y-1/2 sm:right-0.5 sm:size-7"
+                    onClick={() => {
+                      setSearch('');
+                      searchRef.current?.focus();
+                    }}
+                  >
+                    <X aria-hidden />
+                  </Button>
                 )}
-              >
-                <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <OfficerAvatar email={email} name={name} image={image} size="sm" />
-                  <span className="grid min-w-0">
-                    {name && <span className="text-sm font-medium [overflow-wrap:anywhere] text-ws-text">{name}</span>}
-                    <span
-                      className={cn(
-                        '[overflow-wrap:anywhere]',
-                        name ? 'text-xs text-ws-muted' : 'text-sm text-ws-text'
-                      )}
-                    >
-                      {email}
-                    </span>
-                  </span>
-                  {isYou && <Badge variant="ws-neutral">You</Badge>}
-                  {status === 'invited' && (
-                    <Badge variant="ws-warning" className="shrink-0">
-                      Account pending
-                      <span className="sr-only">: invited; their account hasn’t been created yet</span>
-                    </Badge>
-                  )}
-                </div>
-                {isYou ? (
-                  // the server refuses self-demotion and self-removal, so your own row is read-only
-                  <span className="flex items-center gap-2 pl-9 sm:pl-0">
-                    <Badge variant={role === 'admin' ? 'ws-accent' : 'ws-neutral'}>{roleLabel[role]}</Badge>
-                    <span className="text-xs text-ws-muted">
-                      {protectedAdmin ? 'Protected' : 'You can’t change your own role'}
-                    </span>
-                  </span>
-                ) : protectedAdmin ? (
-                  <span className="flex items-center gap-2 pl-9 sm:pl-0">
-                    <Badge variant="ws-accent">Admin</Badge>
-                    <span className="inline-flex items-center gap-1 text-xs text-ws-muted">
-                      <Lock aria-hidden className="size-3" />
-                      Protected
-                      <span className="sr-only">: this admin’s role and access can’t be changed</span>
-                    </span>
-                  </span>
-                ) : (
-                  <div className="flex items-center gap-1 pl-9 sm:pl-0">
-                    <RoleSelect email={email} role={role} onFeedback={setFeedback} />
-                    <MemberActions
-                      email={email}
-                      role={role}
-                      onRevoked={(message) => {
-                        setFeedback({ tone: 'success', text: message });
-                        requestAnimationFrame(() => list.current?.focus());
-                      }}
-                    />
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+              </div>
+            </div>
+          )}
+          empty={
+            <EmptyState
+              icon={SearchX}
+              title="No matching members"
+              description={`Nothing matches “${search.trim()}”.`}
+              headingLevel="h3"
+              action={
+                <Button
+                  type="button"
+                  variant="ws-secondary"
+                  size="ws"
+                  onClick={() => {
+                    setSearch('');
+                    searchRef.current?.focus();
+                  }}
+                >
+                  Clear search
+                </Button>
+              }
+            />
+          }
+        />
       ) : (
         <EmptyState
           icon={UsersRound}

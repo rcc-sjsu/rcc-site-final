@@ -35,7 +35,7 @@ async function authorizeUpload(request: NextRequest) {
     return json({ error: 'Officer access could not be checked. Try again in a moment.' }, 503);
   }
   if (!access) return json({ error: 'Sign in required.' }, 401);
-  if (!canEditListings(access.role)) return json({ error: 'Visitors have read-only access.' }, 403);
+  if (!canEditListings(access.role)) return json({ error: 'You don’t have permission to edit.' }, 403);
 
   const secret = process.env.BETTER_AUTH_SECRET;
   if (!secret || !isSupabaseUploadConfigured()) {

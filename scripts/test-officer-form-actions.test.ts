@@ -236,7 +236,6 @@ test('prevents disconnecting the last remaining sign-in method', () => {
 test('enforces role permissions and protects core admin accounts', () => {
   assert.equal(canEditListings('admin'), true);
   assert.equal(canEditListings('editor'), true);
-  assert.equal(canEditListings('visitor'), false);
 
   assert.equal(isProtectedAdminEmail('om.shah@sjsu.edu'), true);
   assert.equal(isProtectedAdminEmail('  OM.SHAH@SJSU.EDU '), true);
@@ -248,11 +247,11 @@ test('enforces role permissions and protects core admin accounts', () => {
     allowed: false,
     reason: 'protected_admin',
   });
-  assert.deepEqual(canChangeMemberRole('rcc.sjsu@gmail.com', 'visitor'), {
+  assert.deepEqual(canChangeMemberRole('rcc.sjsu@gmail.com', 'editor'), {
     allowed: false,
     reason: 'protected_admin',
   });
-  assert.deepEqual(canChangeMemberRole('other@sjsu.edu', 'visitor'), { allowed: true });
+  assert.deepEqual(canChangeMemberRole('other@sjsu.edu', 'editor'), { allowed: true });
 });
 
 test('validates listing image URLs and detects image types from magic bytes', () => {
@@ -343,15 +342,15 @@ test('validates member access changes server-side', () => {
   });
   assert.deepEqual(
     validateMemberChange(
-      memberForm({ operation: 'set-role', email: 'member@sjsu.edu', role: 'visitor', expectedRole: 'editor' }),
+      memberForm({ operation: 'set-role', email: 'member@sjsu.edu', role: 'admin', expectedRole: 'editor' }),
       admin
     ),
-    { data: { email: 'member@sjsu.edu', operation: 'set-role', role: 'visitor', expectedRole: 'editor' } }
+    { data: { email: 'member@sjsu.edu', operation: 'set-role', role: 'admin', expectedRole: 'editor' } }
   );
   // A role change must say which role the admin saw (compare-and-set on the server).
   assert.equal(
     'error' in
-      validateMemberChange(memberForm({ operation: 'set-role', email: 'member@sjsu.edu', role: 'visitor' }), admin),
+      validateMemberChange(memberForm({ operation: 'set-role', email: 'member@sjsu.edu', role: 'admin' }), admin),
     true
   );
 
@@ -366,6 +365,12 @@ test('validates member access changes server-side', () => {
   assert.equal(message({ operation: 'grant', email: 'member@sjsu.edu' }), 'Choose an access action.');
   assert.equal(message({ operation: 'set-role', email: 'member@sjsu.edu' }), 'Choose a valid role.');
   assert.equal(message({ operation: 'invite', email: 'member@sjsu.edu', role: 'owner' }), 'Choose a valid role.');
+  // Visitor was removed (migration 18): it is no longer a role anyone can be given
+  assert.equal(message({ operation: 'invite', email: 'member@sjsu.edu', role: 'visitor' }), 'Choose a valid role.');
+  assert.equal(
+    message({ operation: 'set-role', email: 'member@sjsu.edu', role: 'visitor', expectedRole: 'editor' }),
+    'Choose a valid role.'
+  );
   assert.equal(
     message({ operation: 'revoke', email: 'om.shah@sjsu.edu' }),
     'Protected admin accounts cannot be removed.'
@@ -375,11 +380,11 @@ test('validates member access changes server-side', () => {
     'Protected admin accounts must remain Admin.'
   );
   assert.equal(
-    message({ operation: 'invite', email: 'om.shah@sjsu.edu', role: 'visitor' }),
+    message({ operation: 'invite', email: 'om.shah@sjsu.edu', role: 'editor' }),
     'Protected admin accounts must remain Admin.'
   );
   assert.match(message({ operation: 'revoke', email: 'Admin@sjsu.edu' }), /your own access/);
-  assert.match(message({ operation: 'set-role', email: 'admin@sjsu.edu', role: 'visitor' }), /your own admin role/);
+  assert.match(message({ operation: 'set-role', email: 'admin@sjsu.edu', role: 'editor' }), /your own admin role/);
   assert.equal(message({ operation: 'set-role', email: 'admin@sjsu.edu', role: 'admin', expectedRole: 'admin' }), 'ok');
   assert.equal(message({ operation: 'revoke', email: 'member@sjsu.edu', expectedRole: 'editor' }), 'ok');
   assert.equal(message({ operation: 'revoke', email: 'member@sjsu.edu' }), 'Refresh the page and try again.');

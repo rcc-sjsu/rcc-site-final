@@ -61,12 +61,12 @@ export default function SignInForm({
     linkReplaced
       ? {
           tone: 'error',
-          text: 'That setup link is no longer valid. Choose “First time? Set up a password” to get a new one.',
+          text: 'That setup link is no longer valid. Choose “First time? Set up your account” to get a new one.',
         }
       : error
         ? {
             tone: 'error',
-            text: 'That sign-in link or Google account could not be used. Use your invited email. If it isn’t a Gmail or Google Workspace address, first choose “First time? Set up a password”, then connect Google from Account.',
+            text: 'That sign-in link or Google account could not be used. Use the Google account for your invited email. If that address isn’t Gmail or Google Workspace, or you already opened your invitation, choose “First time? Set up your account”: the emailed link lets you continue with Google.',
           }
         : resetDone
           ? {
@@ -224,7 +224,7 @@ export default function SignInForm({
     signin: { title: 'Officer sign-in', description: 'Use the email address your RCC admin invited.' },
     setup: {
       title: 'Set up email sign-in',
-      description: 'We’ll email a link to set a password for your invited address.',
+      description: 'We’ll email a link to set up a password or Google for your invited address.',
     },
     forgot: { title: 'Reset your password', description: 'We’ll email you a link to choose a new password.' },
     reset: { title: 'Choose a new password' },
@@ -427,7 +427,7 @@ export default function SignInForm({
               disabled={pending}
               onClick={() => changeMode('setup')}
             >
-              First time? Set up a password
+              First time? Set up your account
             </Button>
           </div>
         ) : (

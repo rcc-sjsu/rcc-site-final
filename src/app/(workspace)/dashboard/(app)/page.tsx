@@ -9,7 +9,6 @@ import {
   officerAmbassadors,
   type AmbassadorTeam,
   type OfficerAmbassador,
-  type VisitorAmbassador,
 } from '@/lib/officers/ambassadors';
 import { OfficerWriteError } from '@/lib/officers/form-actions';
 import {
@@ -75,30 +74,20 @@ export default async function OfficersPage({ searchParams }: { searchParams: Sea
       ) : view === 'access' ? (
         <AccessPanel currentEmail={access.email} />
       ) : (
-        <ListingView kind={view === 'events' ? 'event' : 'opportunity'} role={access.role} />
+        <ListingView kind={view === 'events' ? 'event' : 'opportunity'} />
       )}
     </>
   );
 }
 
-async function ListingView({ kind, role }: { kind: 'event' | 'opportunity'; role: OfficerRole }) {
-  const readOnly = role === 'visitor';
-  const listings = await officerListings(kind, role);
-  return (
-    <ListingBoard
-      key={kind}
-      kind={kind}
-      listings={listings}
-      readOnly={readOnly}
-      uploadEnabled={!readOnly && isSupabaseUploadConfigured()}
-    />
-  );
+async function ListingView({ kind }: { kind: 'event' | 'opportunity' }) {
+  const listings = await officerListings(kind);
+  return <ListingBoard key={kind} kind={kind} listings={listings} uploadEnabled={isSupabaseUploadConfigured()} />;
 }
 
 // not keyed by semester: the switcher stays mounted (and focused) while AmbassadorBoard keys only its roster
 async function AmbassadorView({ semester, role }: { semester?: string; role: OfficerRole }) {
-  // Visitors see only released semesters; the next one is staged by editors.
-  const editable = role === 'visitor' ? visibleSemesters() : editableSemesters();
+  const editable = editableSemesters();
   const current = visibleSemesters()[0];
   const selected = semester && editable.includes(semester) ? semester : current;
   const semesters = editable.map((value) => ({
@@ -110,14 +99,13 @@ async function AmbassadorView({ semester, role }: { semester?: string; role: Off
     semester: selected,
     semesters,
     limit: semesterLimit(),
-    readOnly: role === 'visitor',
     canRenameStudents: role === 'admin',
-    uploadEnabled: role !== 'visitor' && isSupabaseUploadConfigured(),
+    uploadEnabled: isSupabaseUploadConfigured(),
   };
 
-  let data: { teams: AmbassadorTeam[]; ambassadors: (VisitorAmbassador | OfficerAmbassador)[] } | { error: string };
+  let data: { teams: AmbassadorTeam[]; ambassadors: OfficerAmbassador[] } | { error: string };
   try {
-    const [teams, ambassadors] = await Promise.all([ambassadorTeams(), officerAmbassadors(selected, role)]);
+    const [teams, ambassadors] = await Promise.all([ambassadorTeams(), officerAmbassadors(selected)]);
     data = { teams, ambassadors };
   } catch (error) {
     // "needs migration 11" and similar setup problems: explain in place instead of the error page

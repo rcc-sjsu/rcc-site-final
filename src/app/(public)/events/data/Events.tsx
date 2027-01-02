@@ -2,6 +2,7 @@
 // known yet (the site shows "TBA"). `imageURL` is only for real flyers; events without one get a generated date cover.
 
 import { pacificToday } from '@/lib/officers/dates';
+import { parseTimeLabel, toMinutes } from '@/lib/officers/time-label';
 
 export const EVENT_KINDS = [
   'Event',
@@ -29,6 +30,8 @@ export type EventData = {
   location?: string;
   partners?: string;
   description?: string[];
+  /** the full description as written in the dashboard (Markdown); `description` holds its plain paragraphs */
+  descriptionMarkdown?: string;
   highlights?: string[];
   rsvpURL?: string;
   zoomURL?: string;
@@ -364,16 +367,16 @@ export function describeDaysUntil(days: number) {
   return weeks === 1 ? 'In a week' : `In ${weeks} weeks`;
 }
 
-// parses times like "1:00–3:00 PM" or "8:00 AM–5:00 PM" into 24h [hours, minutes] pairs; null if not listed
+// 24h [hours, minutes] start and end from the event's time label; a start with no end is shown as one hour
 function parseTimeRange(time?: string): [[number, number], [number, number]] | null {
-  const match = time?.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?\s*[–-]\s*(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-  if (!match) return null;
-  const to24 = (hours: number, meridiem: string) => (hours % 12) + (meridiem.toUpperCase() === 'PM' ? 12 : 0);
-  const endMeridiem = match[6];
-  const startMeridiem = match[3] ?? endMeridiem;
+  const parsed = parseTimeLabel(time);
+  if (!parsed) return null;
+  const start = toMinutes(parsed.start);
+  const end = parsed.end ? toMinutes(parsed.end) : Math.min(start + 60, 23 * 60 + 59);
+  if (end <= start) return null;
   return [
-    [to24(Number(match[1]), startMeridiem), Number(match[2])],
-    [to24(Number(match[4]), endMeridiem), Number(match[5])],
+    [Math.floor(start / 60), start % 60],
+    [Math.floor(end / 60), end % 60],
   ];
 }
 

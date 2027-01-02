@@ -107,6 +107,7 @@ test('the runner provisions the base tables before hardening and seeding the ros
       '15_officer_any_invited_email.sql',
       '16_contact_rate_limit.sql',
       '17_officer_invitation_binding.sql',
+      '18_officer_remove_visitor.sql',
     ]
   );
 });
@@ -351,7 +352,7 @@ test('rejects an existing email with a mismatched name before writing', async ()
   assert.ok(queries.every(({ text }) => !/^(insert|update|delete) /.test(text)));
 });
 
-test('rejects visitors or missing write grants before reading or changing a student', async () => {
+test('rejects unknown roles (a leftover visitor before migration 18) or missing write grants before reading or changing a student', async () => {
   const visitor = fakeDatabase((query) => editorResponse(query, 'visitor') ?? failUnexpected(query));
   await assert.rejects(writeAmbassador('visitor@sjsu.edu', null, values), /Editors and admins/);
   await assert.rejects(removeAmbassador('visitor@sjsu.edu', key), /Editors and admins/);

@@ -42,6 +42,7 @@ export async function queueOfficerAuthEmail({
   kind,
   url,
   siteUrl,
+  expiresAt,
   eligible,
 }: {
   email: string;
@@ -51,6 +52,8 @@ export async function queueOfficerAuthEmail({
   url: string;
   /** public site origin, used for the email's images and sign-in link */
   siteUrl: string;
+  /** when the link stops working, shown in setup and invitation emails */
+  expiresAt?: Date;
   eligible?: (email: string) => Promise<boolean>;
 }) {
   const deliver = async () => {
@@ -62,7 +65,7 @@ export async function queueOfficerAuthEmail({
       if (!role) return;
       if (eligible && !(await eligible(recipient))) return;
       const template = typeof kind === 'function' ? await kind(recipient) : kind;
-      const message = renderOfficerEmail({ kind: template, url, siteUrl, role });
+      const message = renderOfficerEmail({ kind: template, url, siteUrl, role, expiresAt });
       if (mode === 'dev-console') {
         const domain = recipient.split('@')[1] ?? 'invalid';
         console.info(`[rcc-auth dev email] ***@${domain} ${message.subject} ${url}`);

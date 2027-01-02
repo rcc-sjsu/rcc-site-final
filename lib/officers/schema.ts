@@ -102,7 +102,7 @@ export const editors = pgTable(
   'rcc_editors',
   {
     email: text('email').primaryKey(),
-    role: text('role', { enum: ['admin', 'editor', 'visitor'] })
+    role: text('role', { enum: ['admin', 'editor'] })
       .notNull()
       .default('editor'),
   },

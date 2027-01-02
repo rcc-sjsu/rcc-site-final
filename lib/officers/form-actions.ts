@@ -8,6 +8,7 @@ import {
   type OfficerRole,
 } from './email';
 import { safeListingImageUrl } from './url';
+import { DESCRIPTION_MAX_LENGTH } from './description';
 
 export type FormResult = {
   message: string;
@@ -15,6 +16,8 @@ export type FormResult = {
   fieldErrors?: Record<string, string | undefined>;
   /** Set when the session is too old for a sensitive change; sign out and in again. */
   reauth?: true;
+  /** A saved listing's id (new listings need it to open their page). */
+  id?: number;
 };
 
 /**
@@ -92,7 +95,7 @@ const listingSchema = z
     ]),
     kind: z.enum(['event', 'opportunity']),
     title: listingText(160, 1),
-    description: listingText(4000),
+    description: listingText(DESCRIPTION_MAX_LENGTH),
     startDate: optionalDate,
     endDate: optionalDate,
     time: listingText(100),
@@ -129,7 +132,7 @@ export function validateListingForm(form: FormData) {
   if (!parsed.success) {
     const labels: Record<string, string> = {
       title: 'Enter a title (up to 160 characters).',
-      description: 'Use 4,000 characters or fewer.',
+      description: `Shorten the description to ${DESCRIPTION_MAX_LENGTH.toLocaleString('en-US')} characters or fewer.`,
       startDate: 'Enter a valid start date.',
       endDate: 'Enter a valid end date.',
       link: 'Enter an HTTP or HTTPS link of 2,000 characters or fewer.',
@@ -212,7 +215,7 @@ export function validateMemberChange(
     .enum(OFFICER_ROLES)
     .safeParse(operation === 'revoke' ? 'editor' : operation === 'invite' ? (roleInput ?? 'editor') : roleInput);
   if (!roleParsed.success) {
-    return { error: { message: 'Choose a valid role.', fieldErrors: { role: 'Choose Admin, Editor, or Visitor.' } } };
+    return { error: { message: 'Choose a valid role.', fieldErrors: { role: 'Choose Admin or Editor.' } } };
   }
   const role = roleParsed.data;
 

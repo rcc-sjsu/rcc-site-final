@@ -15,7 +15,6 @@ export type OfficerEmail = { subject: string; html: string; text: string };
 const ROLE_DESCRIPTIONS: Record<OfficerRole, string> = {
   admin: 'publish listings and manage who has access',
   editor: 'draft, edit and publish events, opportunities and ambassadors',
-  visitor: 'view the workspace (read-only)',
 };
 
 const COLORS = {
@@ -37,6 +36,27 @@ function escapeHtml(value: string) {
   );
 }
 
+const EXPIRY_FORMAT = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Los_Angeles',
+  weekday: 'long',
+  month: 'long',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZoneName: 'short',
+});
+
+/**
+ * “in 15 minutes” for short-lived links, otherwise the date and time in
+ * campus time (“on Friday, January 8, 3:00 PM PST”).
+ */
+export function linkExpiryText(expiresAt: Date | undefined, now = Date.now()) {
+  if (!expiresAt) return 'in 15 minutes';
+  const minutes = Math.round((expiresAt.getTime() - now) / 60_000);
+  if (minutes <= 60) return `in ${Math.max(minutes, 1)} minute${minutes === 1 ? '' : 's'}`;
+  return `on ${EXPIRY_FORMAT.format(expiresAt)}`;
+}
+
 type Content = {
   subject: string;
   preheader: string;
@@ -47,22 +67,22 @@ type Content = {
   note: string;
 };
 
-function content(kind: OfficerEmailKind, role: OfficerRole | undefined): Content {
+function content(kind: OfficerEmailKind, role: OfficerRole | undefined, expiresAt?: Date): Content {
+  const expires = linkExpiryText(expiresAt);
   switch (kind) {
     case 'invite': {
       const roleName = role ? role.charAt(0).toUpperCase() + role.slice(1) : 'Officer';
-      const article = role === 'visitor' ? 'a' : 'an';
       return {
         subject: 'You’re invited to the RCC officer workspace',
-        preheader: `You’ve been added as ${article} ${roleName}. Set up your sign-in in one step.`,
+        preheader: `You’ve been added as an ${roleName}. Set up your sign-in in one step.`,
         eyebrow: 'Officer invitation',
         heading: 'Welcome to the RCC workspace',
         paragraphs: [
-          `An RCC admin added you to the officer workspace as ${article} <strong>${escapeHtml(roleName)}</strong>${role ? `, so you can ${ROLE_DESCRIPTIONS[role]}` : ''}.`,
-          'Use the button below to sign in and choose a password. Next time, you can sign in with that password, or connect Google from your Account page.',
+          `An RCC admin added you to the officer workspace as an <strong>${escapeHtml(roleName)}</strong>${role ? `, so you can ${ROLE_DESCRIPTIONS[role]}` : ''}.`,
+          'Use the button below to set up your account: choose a password, or continue with the Google account for this address. You’ll need one of them before you can open the workspace.',
         ],
         button: 'Set up my account',
-        note: 'This link works once and expires in 15 minutes. If it has expired, open the sign-in page and choose “First time? Set up a password” to get a fresh one.',
+        note: `This link works once and expires ${expires}. If it has expired, ask an RCC admin to resend your invitation, or open the sign-in page and choose “First time? Set up your account”.`,
       };
     }
     case 'setup':
@@ -71,9 +91,11 @@ function content(kind: OfficerEmailKind, role: OfficerRole | undefined): Content
         preheader: 'Your one-time link to finish setting up your officer sign-in.',
         eyebrow: 'Account setup',
         heading: 'Finish setting up your sign-in',
-        paragraphs: ['Here’s the link you asked for. It signs you in and takes you to choose a password.'],
-        button: 'Set up my password',
-        note: 'This link works once and expires in 15 minutes. If you didn’t ask for it, you can ignore this email.',
+        paragraphs: [
+          'Here’s the link you asked for. It takes you to choose a password, or to continue with the Google account for this address.',
+        ],
+        button: 'Set up my sign-in',
+        note: `This link works once and expires ${expires}. If you didn’t ask for it, you can ignore this email.`,
       };
     case 'reset':
       return {
@@ -105,6 +127,7 @@ export function renderOfficerEmail({
   url,
   siteUrl,
   role,
+  expiresAt,
   images = 'inline',
 }: {
   kind: OfficerEmailKind;
@@ -113,6 +136,8 @@ export function renderOfficerEmail({
   /** public site origin, for images and the sign-in page */
   siteUrl: string;
   role?: OfficerRole;
+  /** when an invitation or setup link stops working */
+  expiresAt?: Date;
   /**
    * 'inline' (what Resend sends): images are cid: attachments from
    * INLINE_EMAIL_IMAGES, so they show in every inbox regardless of where the
@@ -120,7 +145,7 @@ export function renderOfficerEmail({
    */
   images?: 'inline' | 'url';
 }): OfficerEmail {
-  const c = content(kind, role);
+  const c = content(kind, role, expiresAt);
   const origin = new URL(siteUrl).origin;
   const image = (name: 'header' | 'meadow') =>
     images === 'inline' ? `cid:${EMAIL_IMAGES[name].contentId}` : `${escapeHtml(origin)}/email/${name}.jpg`;

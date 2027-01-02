@@ -2,6 +2,9 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 
+/* BlockNote's shadcn UI (the listing description editor) ships Tailwind classes */
+@source '../../node_modules/@blocknote/shadcn/dist';
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -585,5 +588,31 @@
   :where([data-workspace]) * {
     transition-duration: 0s !important;
     animation-duration: 0s !important;
+  }
+}
+
+/* Listing description editor (BlockNote): blends into the page, sized like the rest of the workspace. The negative
+   margin on the view leaves room for BlockNote's drag handle and + button on wider screens. */
+.rcc-description-editor.bn-container,
+.rcc-description-editor .bn-editor {
+  background: transparent;
+  font-family: inherit;
+  color: var(--ws-text);
+}
+.rcc-description-editor .bn-editor {
+  padding-inline: 54px;
+  font-size: 15px;
+  line-height: 1.7;
+}
+.rcc-description-editor .bn-editor p,
+.rcc-description-editor .bn-editor a {
+  font-size: inherit;
+}
+@media (max-width: 640px) {
+  .rcc-description-editor {
+    margin-inline: 0 !important;
+  }
+  .rcc-description-editor .bn-editor {
+    padding-inline: 0;
   }
 }

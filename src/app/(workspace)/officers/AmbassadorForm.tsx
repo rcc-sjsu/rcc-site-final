@@ -29,7 +29,16 @@ import type { AmbassadorTeam, OfficerAmbassador } from '@/lib/officers/ambassado
 import type { FormResult } from '@/lib/officers/form-actions';
 import { cn } from '@/lib/utils';
 import { saveAmbassador } from './ambassador-actions';
+import ImageEditorDialog, { type CropPreset } from './ImageEditorDialog';
 import { useImageUpload } from './useImageUpload';
+
+// the public card shows headshots at 4:5
+const HEADSHOT_PRESETS: CropPreset[] = [
+  { label: '4:5', aspect: 4 / 5 },
+  { label: 'Square', aspect: 1 },
+  { label: 'Original', aspect: null },
+];
+const ACCEPTED_IMAGES = ['image/png', 'image/jpeg', 'image/webp', 'image/avif'];
 
 export type SemesterOption = { value: string; label: string; upcoming: boolean };
 
@@ -201,6 +210,8 @@ function AmbassadorForm({
   const idPrefix = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [editingFile, setEditingFile] = useState<File | null>(null);
+  const [dragging, setDragging] = useState(false);
   const headshot = useImageUpload({
     kind: 'ambassador',
     savedUrl: ambassador?.headshotUrl ?? '',
@@ -254,11 +265,17 @@ function AmbassadorForm({
     startTransition(() => action(data));
   }
 
-  function handleFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (file) void headshot.upload(file);
+  /** a chosen or dropped photo opens in the crop editor first; it uploads once confirmed */
+  function pickFile(file: File | undefined) {
+    if (file && ACCEPTED_IMAGES.includes(file.type)) setEditingFile(file);
   }
+
+  function handleFile(event: ChangeEvent<HTMLInputElement>) {
+    pickFile(event.target.files?.[0]);
+    event.target.value = '';
+  }
+
+  const canDrop = !busy && uploadEnabled;
 
   /** Ctrl/⌘+Enter saves from anywhere in the form, Enter from a single-line field. */
   function handleKeyDown(event: KeyboardEvent<HTMLFormElement>) {
@@ -414,7 +431,24 @@ function AmbassadorForm({
             Headshot <span className="font-normal text-ws-muted">(optional)</span>
           </legend>
           <div className="flex items-center gap-4">
-            <div className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-[var(--ws-radius)] border border-ws-border bg-ws-subtle">
+            <div
+              onDragOver={(event) => {
+                if (!canDrop) return;
+                event.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(event) => {
+                if (!canDrop) return;
+                event.preventDefault();
+                setDragging(false);
+                pickFile(event.dataTransfer.files[0]);
+              }}
+              className={cn(
+                'flex h-30 w-24 shrink-0 items-center justify-center overflow-hidden rounded-[var(--ws-radius)] border border-ws-border bg-ws-subtle',
+                dragging && 'border-ws-accent ring-2 ring-ws-accent/40'
+              )}
+            >
               {headshot.url ? (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
@@ -462,9 +496,18 @@ function AmbassadorForm({
             disabled={busy || !uploadEnabled}
             onChange={handleFile}
           />
+          <ImageEditorDialog
+            file={editingFile}
+            presets={HEADSHOT_PRESETS}
+            onCancel={() => setEditingFile(null)}
+            onConfirm={(file) => {
+              setEditingFile(null);
+              void headshot.upload(file);
+            }}
+          />
           <p id={hintId} className="text-xs leading-4 text-ws-muted">
             {uploadEnabled
-              ? 'A square photo works best: PNG, JPEG, WebP, or AVIF up to 5 MB. Without one, the site shows initials.'
+              ? 'Drop a photo on the preview or upload one, then crop it. PNG, JPEG, WebP, or AVIF. Without one, the site shows initials.'
               : 'Image uploads aren’t available right now. Without a headshot, the site shows initials.'}
           </p>
           <p aria-live="polite" className="sr-only">

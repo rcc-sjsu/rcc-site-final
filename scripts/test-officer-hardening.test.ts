@@ -114,30 +114,58 @@ test('listing covers must come from the configured Supabase project when one is 
   assert.equal(safeListingImageUrl(`https://attacker.supabase.co${path}`), null);
 });
 
-test('member rows include account name, avatar, and invited/active status', async () => {
+test('member rows include account name, avatar, invited/active status and invite link expiry', async () => {
   assert.deepEqual(
     toOfficerMember({
       email: 'a@sjsu.edu',
       role: 'editor',
-      userId: 'u1',
+      enrolled: true,
       name: '  Ada ',
       image: 'https://lh3.example/a',
     }),
-    { email: 'a@sjsu.edu', role: 'editor', name: 'Ada', image: 'https://lh3.example/a', status: 'active' }
+    {
+      email: 'a@sjsu.edu',
+      role: 'editor',
+      name: 'Ada',
+      image: 'https://lh3.example/a',
+      status: 'active',
+      linkExpiresAt: null,
+    }
   );
   assert.deepEqual(
-    toOfficerMember({ email: 'b@sjsu.edu', role: 'visitor', userId: null, name: null, image: 'javascript:alert(1)' }),
-    { email: 'b@sjsu.edu', role: 'visitor', name: null, image: null, status: 'invited' }
+    toOfficerMember(
+      { email: 'b@sjsu.edu', role: 'editor', enrolled: false, name: null, image: 'javascript:alert(1)' },
+      new Date('2027-01-08T12:00:00Z')
+    ),
+    {
+      email: 'b@sjsu.edu',
+      role: 'editor',
+      name: null,
+      image: null,
+      status: 'invited',
+      linkExpiresAt: '2027-01-08T12:00:00.000Z',
+    }
   );
 
   const queries: string[] = [];
   class FakeClient {
     async query(config: { text: string }) {
       queries.push(config.text);
+      if (/rcc_auth_verification/.test(config.text)) {
+        return {
+          rows: [
+            ['{"type":"magic-link","email":"C@sjsu.edu"}', '2027-01-08T12:00:00Z'],
+            ['{"type":"magic-link","email":"c@sjsu.edu"}', '2027-01-02T12:00:00Z'],
+            ['not json', '2027-01-09T12:00:00Z'],
+          ],
+        };
+      }
       return {
         rows: [
-          ['a@sjsu.edu', 'admin', 'u1', 'Ada', null],
-          ['b@sjsu.edu', 'editor', null, null, null],
+          ['a@sjsu.edu', 'admin', true, 'Ada', null],
+          // a setup link was redeemed (user row exists) but no sign-in method was added
+          ['b@sjsu.edu', 'editor', false, '', null],
+          ['c@sjsu.edu', 'editor', false, null, null],
         ],
       };
     }
@@ -146,12 +174,14 @@ test('member rows include account name, avatar, and invited/active status', asyn
   (globalThis as { rccOfficerDatabase?: unknown }).rccOfficerDatabase = drizzle(new FakeClient() as never);
   const members = await officerMembers();
   assert.deepEqual(
-    members.map(({ email, status }) => [email, status]),
+    members.map(({ email, status, linkExpiresAt }) => [email, status, linkExpiresAt]),
     [
-      ['a@sjsu.edu', 'active'],
-      ['b@sjsu.edu', 'invited'],
+      ['a@sjsu.edu', 'active', null],
+      ['b@sjsu.edu', 'invited', null],
+      ['c@sjsu.edu', 'invited', '2027-01-08T12:00:00.000Z'],
     ]
   );
   assert.match(queries[0], /left join "rcc_auth_user"/);
-  assert.equal(/\b(insert|update|delete)\b/i.test(queries[0]), false);
+  assert.match(queries[0], /"rcc_auth_account"/);
+  for (const query of queries) assert.equal(/\b(insert|update|delete)\b/i.test(query), false);
 });

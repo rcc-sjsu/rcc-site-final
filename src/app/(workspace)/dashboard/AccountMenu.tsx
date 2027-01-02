@@ -7,6 +7,7 @@ import OfficerAvatar from '@/components/OfficerAvatar';
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -14,6 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import type { OfficerRole } from '@/lib/officers/email';
 import { cn } from '@/lib/utils';
+import { toast } from '@/components/ui/sonner';
 import { officerAuthClient } from '../officers/AuthClient';
 
 /** Avatar menu (sidebar footer and mobile top bar): account settings and sign out. */
@@ -34,21 +36,21 @@ export default function AccountMenu({
   active?: boolean;
 }) {
   const router = useRouter();
-  const [status, setStatus] = useState<'idle' | 'pending' | 'error'>('idle');
+  const [pending, setPending] = useState(false);
   const displayName = name?.trim() || email;
 
   async function signOut() {
-    setStatus('pending');
+    setPending(true);
     try {
       const { error } = await officerAuthClient.signOut();
-      if (error) setStatus('error');
-      else {
+      if (!error) {
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load drops cached workspace data after an auth change
         window.location.assign('/dashboard/sign-in');
+        return;
       }
-    } catch {
-      setStatus('error');
-    }
+    } catch {}
+    setPending(false);
+    toast.error('Couldn’t sign out. Try again.');
   }
 
   return (
@@ -79,10 +81,13 @@ export default function AccountMenu({
           align={compact ? 'end' : 'start'}
           className="w-56 p-1 shadow-ws-overlay"
         >
-          <DropdownMenuLabel className="px-2 py-1.5 text-xs font-normal text-ws-muted">
-            <span className="block truncate font-medium text-ws-text">{displayName}</span>
-            <span className="block truncate">{email}</span>
-          </DropdownMenuLabel>
+          {/* a menu label is a Base UI group label: it throws when rendered outside a group */}
+          <DropdownMenuGroup>
+            <DropdownMenuLabel className="px-2 py-1.5 text-xs font-normal text-ws-muted">
+              <span className="block truncate font-medium text-ws-text">{displayName}</span>
+              <span className="block truncate">{email}</span>
+            </DropdownMenuLabel>
+          </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             className="min-h-11 text-[13px] sm:min-h-8"
@@ -91,21 +96,12 @@ export default function AccountMenu({
             <Settings aria-hidden />
             Account settings
           </DropdownMenuItem>
-          <DropdownMenuItem
-            className="min-h-11 text-[13px] sm:min-h-8"
-            disabled={status === 'pending'}
-            onClick={signOut}
-          >
+          <DropdownMenuItem className="min-h-11 text-[13px] sm:min-h-8" disabled={pending} onClick={signOut}>
             <LogOut aria-hidden />
-            {status === 'pending' ? 'Signing out…' : 'Sign out'}
+            {pending ? 'Signing out…' : 'Sign out'}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      {status === 'error' && (
-        <p role="alert" className="px-2 pt-1 text-xs text-ws-danger">
-          Couldn’t sign out. Try again.
-        </p>
-      )}
     </>
   );
 }

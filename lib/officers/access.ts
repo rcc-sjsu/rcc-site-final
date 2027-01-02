@@ -4,8 +4,15 @@ import { redirect } from 'next/navigation';
 import { getOfficerAuth } from './auth';
 import { editorRole } from './db';
 import { normalizeOfficerEmail } from './email';
+import { officerSignInMethods } from './methods';
 
-export const getOfficerAccess = cache(async function getOfficerAccess() {
+/**
+ * The signed-in, invited officer, whether or not they have finished setup.
+ * A setup (invitation) link signs the officer in before they have a password
+ * or Google connected; until they add one, `enrolled` is false and only the
+ * finish-setup page may use this session.
+ */
+export const getOfficerSession = cache(async function getOfficerSession() {
   if (!process.env.RCC_DATABASE_URL) return null;
 
   const requestHeaders = await headers();
@@ -13,7 +20,7 @@ export const getOfficerAccess = cache(async function getOfficerAccess() {
     const session = await getOfficerAuth().api.getSession({ headers: requestHeaders });
     if (!session?.user.emailVerified) return null;
 
-    const role = await editorRole(session.user.email);
+    const [role, methods] = await Promise.all([editorRole(session.user.email), officerSignInMethods(session.user.id)]);
     return role
       ? {
           id: session.user.id,
@@ -22,6 +29,8 @@ export const getOfficerAccess = cache(async function getOfficerAccess() {
           image: session.user.image,
           role,
           sessionCreatedAt: session.session.createdAt,
+          methods,
+          enrolled: methods.google || methods.password,
         }
       : null;
   } catch {
@@ -30,8 +39,22 @@ export const getOfficerAccess = cache(async function getOfficerAccess() {
   }
 });
 
+/**
+ * The signed-in officer with workspace access: invited, verified, and with at
+ * least one sign-in method of their own. Null otherwise, so every caller that
+ * reads or writes workspace data refuses a setup-only session by default.
+ */
+export const getOfficerAccess = cache(async function getOfficerAccess() {
+  const session = await getOfficerSession();
+  return session?.enrolled ? session : null;
+});
+
+/** Where an officer who hasn't chosen a sign-in method yet finishes setup. */
+export const FINISH_SETUP_PATH = '/dashboard/set-password';
+
 export async function requireOfficerAccess() {
-  const access = await getOfficerAccess();
-  if (!access) redirect('/dashboard/sign-in');
-  return access;
+  const session = await getOfficerSession();
+  if (!session) redirect('/dashboard/sign-in');
+  if (!session.enrolled) redirect(FINISH_SETUP_PATH);
+  return session;
 }
