@@ -1,3 +1,4 @@
+import { dashboardPath } from '@/lib/officers/dashboard-url';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { KeyRound } from 'lucide-react';
@@ -23,8 +24,8 @@ const keyIcon = (
 
 export default async function SetPasswordPage({ searchParams }: { searchParams: Promise<{ googleError?: string }> }) {
   const [session, { googleError }] = await Promise.all([getOfficerSession(), searchParams]);
-  if (!session) redirect('/dashboard/sign-in');
-  if (session.methods.password) redirect('/dashboard?view=account');
+  if (!session) redirect(dashboardPath('/sign-in'));
+  if (session.methods.password) redirect(dashboardPath('?view=account'));
 
   const email = <span className="font-medium break-all text-ws-text">{session.email}</span>;
 
@@ -33,7 +34,7 @@ export default async function SetPasswordPage({ searchParams }: { searchParams: 
     return (
       <AuthShell
         title="Set up a password"
-        back={{ href: '/dashboard?view=account', label: 'Account' }}
+        back={{ href: dashboardPath('?view=account'), label: 'Account' }}
         icon={keyIcon}
         description={<>You’ll use it to sign in as {email}.</>}
       >
@@ -76,8 +77,8 @@ export default async function SetPasswordPage({ searchParams }: { searchParams: 
               <ConnectGoogle
                 block
                 label="Continue with Google"
-                callbackURL="/dashboard?view=account&connected=google"
-                errorCallbackURL="/dashboard/set-password?googleError=1"
+                callbackURL={dashboardPath('?view=account&connected=google')}
+                errorCallbackURL={dashboardPath('/set-password?googleError=1')}
               />
               <div className="flex items-center gap-3 text-xs text-ws-muted">
                 <span aria-hidden className="h-px flex-1 bg-ws-border" />

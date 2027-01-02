@@ -1,5 +1,6 @@
 'use server';
 
+import { dashboardPath } from '@/lib/officers/dashboard-url';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
@@ -48,7 +49,7 @@ async function actionAccess({ allowUnenrolled = false } = {}): Promise<
   } catch {
     return { error: ACCESS_UNAVAILABLE };
   }
-  if (!access) redirect('/dashboard/sign-in');
+  if (!access) redirect(dashboardPath('/sign-in'));
   if (!access.enrolled && !allowUnenrolled) redirect(FINISH_SETUP_PATH);
   return { access };
 }
@@ -238,7 +239,7 @@ export async function setOfficerPassword(_: FormResult, form: FormData): Promise
   await revokeOtherOfficerSessions(requestHeaders);
 
   revalidatePath('/dashboard');
-  redirect('/dashboard?view=account&updated=password');
+  redirect(dashboardPath('?view=account&updated=password'));
 }
 
 export async function disconnectOfficerMethod(_: FormResult, form: FormData): Promise<FormResult> {
@@ -268,5 +269,5 @@ export async function disconnectOfficerMethod(_: FormResult, form: FormData): Pr
 
   await revokeOtherOfficerSessions(await headers());
   revalidatePath('/dashboard');
-  redirect(`/dashboard?view=account&disconnected=${parsed.data}`);
+  redirect(dashboardPath(`?view=account&disconnected=${parsed.data}`));
 }

@@ -1,3 +1,4 @@
+import { dashboardHref } from '@/lib/officers/dashboard-url';
 import Image from 'next/image';
 import Link from 'next/link';
 import { MailIcon } from 'lucide-react';
@@ -14,7 +15,8 @@ const exploreLinks = [
   { label: 'Opportunities', href: '/opportunities' },
   { label: 'Ambassadors', href: '/ambassadors' },
   { label: 'Contact Us', href: '/contact' },
-  { label: 'Officer sign-in', href: '/dashboard' },
+  // absent from a build without a dashboard host (NEXT_PUBLIC_RCC_DASHBOARD_URL)
+  ...(dashboardHref() ? [{ label: 'Officer sign-in', href: dashboardHref()! }] : []),
 ];
 
 const contactLinks = [

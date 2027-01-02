@@ -1,3 +1,4 @@
+import { dashboardPath } from '@/lib/officers/dashboard-url';
 import { FileQuestion } from 'lucide-react';
 import { LinkButton } from '@/components/ui/button';
 import { EmptyState } from '@/components/workspace/EmptyState';
@@ -13,7 +14,7 @@ export default function DashboardNotFound() {
         title="This page doesn’t exist"
         description="It may have been deleted, or the link is mistyped."
         action={
-          <LinkButton variant="ws-secondary" size="ws" href="/dashboard">
+          <LinkButton variant="ws-secondary" size="ws" href={dashboardPath()}>
             Back to the dashboard
           </LinkButton>
         }

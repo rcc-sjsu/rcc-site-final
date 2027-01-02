@@ -1,5 +1,6 @@
 'use client';
 
+import { dashboardPath } from '@/lib/officers/dashboard-url';
 import { toast } from '@/components/ui/sonner';
 import { officerAuthClient } from '@/app/(workspace)/officers/AuthClient';
 import type { FormResult } from '@/lib/officers/form-actions';
@@ -11,8 +12,8 @@ export async function signInAgain() {
   try {
     const { error } = await officerAuthClient.signOut();
     if (!error) {
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load drops cached workspace data after an auth change
-      window.location.assign('/dashboard/sign-in');
+      // a full load drops cached workspace data after an auth change
+      window.location.assign(dashboardPath('/sign-in'));
       return;
     }
   } catch {}

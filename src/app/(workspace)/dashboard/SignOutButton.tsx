@@ -1,5 +1,6 @@
 'use client';
 
+import { dashboardPath } from '@/lib/officers/dashboard-url';
 import { useState } from 'react';
 import { Loader2, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -14,8 +15,8 @@ export default function SignOutButton() {
     try {
       const { error } = await officerAuthClient.signOut();
       if (!error) {
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load drops cached workspace data after an auth change
-        window.location.assign('/dashboard/sign-in');
+        // a full load drops cached workspace data after an auth change
+        window.location.assign(dashboardPath('/sign-in'));
         return;
       }
     } catch {}

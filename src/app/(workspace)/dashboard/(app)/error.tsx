@@ -1,5 +1,6 @@
 'use client';
 
+import { dashboardPath } from '@/lib/officers/dashboard-url';
 import { useEffect, useRef } from 'react';
 import { AlertTriangle, House, RotateCcw } from 'lucide-react';
 import { Button, LinkButton } from '@/components/ui/button';
@@ -32,7 +33,7 @@ export default function DashboardError({ error, reset }: { error: Error & { dige
           <Button variant="ws-primary" size="ws" onClick={reset}>
             <RotateCcw aria-hidden /> Try again
           </Button>
-          <LinkButton href="/dashboard/sign-in" variant="ws-secondary" size="ws">
+          <LinkButton href={dashboardPath('/sign-in')} variant="ws-secondary" size="ws">
             Sign in again
           </LinkButton>
           <LinkButton href="/" variant="ws-ghost" size="ws">

@@ -1,9 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { routeDashboard } from '@/lib/officers/dashboard-proxy';
+import { dashboardOrigin } from '@/lib/officers/dashboard-url';
 import { updateSession } from '@/lib/supabase/proxy';
 
+// Lives in src/, next to app/: Next.js only picks up a Proxy file at that level (a root-level proxy.ts is ignored).
 export async function proxy(request: NextRequest) {
-  if (/^\/(?:api\/auth|api\/officers|officers|dashboard)(?:\/|$)/.test(request.nextUrl.pathname))
-    return NextResponse.next();
+  // the dashboard's host, and its routes on every other host (404)
+  const dashboard = routeDashboard(request, dashboardOrigin);
+  if (dashboard) return dashboard;
 
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
     return NextResponse.next();

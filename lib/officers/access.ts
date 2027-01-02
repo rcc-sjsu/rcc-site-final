@@ -1,3 +1,4 @@
+import { dashboardPath } from './dashboard-url';
 import { cache } from 'react';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -50,11 +51,11 @@ export const getOfficerAccess = cache(async function getOfficerAccess() {
 });
 
 /** Where an officer who hasn't chosen a sign-in method yet finishes setup. */
-export const FINISH_SETUP_PATH = '/dashboard/set-password';
+export const FINISH_SETUP_PATH = dashboardPath('/set-password');
 
 export async function requireOfficerAccess() {
   const session = await getOfficerSession();
-  if (!session) redirect('/dashboard/sign-in');
+  if (!session) redirect(dashboardPath('/sign-in'));
   if (!session.enrolled) redirect(FINISH_SETUP_PATH);
   return session;
 }

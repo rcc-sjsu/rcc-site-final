@@ -1,3 +1,4 @@
+import { dashboardPath } from '@/lib/officers/dashboard-url';
 import type { Metadata } from 'next';
 import { InlineAlert } from '@/components/workspace/InlineAlert';
 import AuthShell from '../../officers/AuthShell';
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function SetupLinkPage() {
   return (
-    <AuthShell title="Set up email sign-in" back={{ href: '/dashboard/sign-in', label: 'Sign-in' }}>
+    <AuthShell title="Set up email sign-in" back={{ href: dashboardPath('/sign-in'), label: 'Sign-in' }}>
       {process.env.RCC_DATABASE_URL ? (
         <SetupLinkForm />
       ) : (

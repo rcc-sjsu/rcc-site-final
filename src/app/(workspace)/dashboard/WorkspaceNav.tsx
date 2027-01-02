@@ -1,5 +1,6 @@
 'use client';
 
+import { siteHref } from '@/lib/officers/dashboard-url';
 import Image from 'next/image';
 import Link from 'next/link';
 import { House } from 'lucide-react';
@@ -76,7 +77,7 @@ export default function WorkspaceNav({
       </nav>
 
       <div className="grid shrink-0 gap-0.5 border-t border-ws-border px-3 py-2 md:px-2">
-        <Link href="/" className={itemClass}>
+        <Link href={siteHref('/')} className={itemClass}>
           <House aria-hidden />
           <span className="truncate">Website home</span>
         </Link>

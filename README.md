@@ -254,7 +254,8 @@ write a commit that changes this option, it **will be rejected**!
 
 ## Officer dashboard
 
-The officer dashboard at `/dashboard` manages the public Events and Opportunities
+The officer dashboard, on its own host (for example
+`https://dashboard.responsiblecomputing.club`), manages the public Events and Opportunities
 pages. Both listings and Better Auth accounts are stored in the project's
 Supabase Postgres database and accessed through Drizzle ORM. The SQL migration
 creates the tables and their access controls. The existing Supabase Auth integration for student
@@ -310,6 +311,18 @@ features uses its own accounts.
    hosted domain. Campus Google accounts must present that claim. Eligible
    officers can use mailbox-based setup when Google sign-in is unavailable.
 
+   The dashboard lives only on its own host, served from the root
+   (`https://dashboard.…/events/12`). Add that domain to the Vercel project
+   and set `NEXT_PUBLIC_RCC_DASHBOARD_URL` to it (inlined at build time, so
+   per environment; a build without it has no dashboard). `BETTER_AUTH_URL`
+   defaults to the same origin and must match it if set. Add the origin to the
+   Google OAuth client's authorized JavaScript origins and
+   `<origin>/api/auth/callback/google` to its redirect URIs. `src/proxy.ts`
+   maps the host's paths to `app/(workspace)/dashboard` and answers 404 for
+   `/dashboard`, `/officers`, `/api/auth` and `/api/officers` on every other
+   host. Sign-in cookies stay on the dashboard host; the site's footer links
+   to it. Locally the dashboard is at `http://dashboard.localhost:3000`.
+
 4. Set `RESEND_API_KEY` and `RCC_AUTH_EMAIL_FROM` from a Resend account with a
    verified sending domain. Without a verified domain, Resend delivers only to
    the account owner. In local development, leaving either value unset enables
@@ -330,7 +343,7 @@ features uses its own accounts.
    deployed OAuth and mail configuration.
 
 Admins grant access to individual `@sjsu.edu` addresses or the exact address
-`rcc.sjsu@gmail.com`, then share `/officers/sign-in`. Invited editors can
+`rcc.sjsu@gmail.com`, then share the dashboard's `/sign-in` page. Invited editors can
 continue with Google or request a setup link and choose a password. To use both
 methods, connect Google or set up password sign-in from the same dashboard
 account. Admins can revoke editor access on the dashboard. Admin role changes

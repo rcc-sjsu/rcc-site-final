@@ -1,5 +1,6 @@
 'use client';
 
+import { dashboardPath, siteHref } from '@/lib/officers/dashboard-url';
 import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { ColumnDef, FilterFn } from '@tanstack/react-table';
@@ -48,7 +49,7 @@ import { cn } from '@/lib/utils';
 import { deleteAmbassador } from './ambassador-actions';
 import { AmbassadorDialog, type SemesterOption } from './AmbassadorForm';
 
-const semesterHref = (semester: string) => `/dashboard?view=ambassadors&semester=${semester}`;
+const semesterHref = (semester: string) => dashboardPath(`?view=ambassadors&semester=${semester}`);
 
 function initials(name: string) {
   const words = name.trim().split(/\s+/).filter(Boolean);
@@ -254,7 +255,7 @@ export default function AmbassadorBoard({
         actions={
           <>
             {!upcoming && (
-              <LinkButton variant="ws-secondary" size="ws" href={`/ambassadors?semester=${semester}`}>
+              <LinkButton variant="ws-secondary" size="ws" href={siteHref(`/ambassadors?semester=${semester}`)}>
                 Public page<span className="sr-only"> for {label}</span>{' '}
                 <ArrowUpRight aria-hidden className="text-ws-icon" />
               </LinkButton>

@@ -27,7 +27,7 @@ export function listingMetadata(kind: DashboardListing['kind']) {
   };
 }
 
-/** Server half of /dashboard/events/[id] and /dashboard/opportunities/[id]. */
+/** Server half of the dashboard's /events/[id] and /opportunities/[id] pages. */
 export async function ListingRoute({ kind, params }: { kind: DashboardListing['kind']; params: Params }) {
   const [, { id: rawId }] = await Promise.all([requireOfficerAccess(), params]);
   const id = parseId(rawId);

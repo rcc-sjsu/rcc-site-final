@@ -1,5 +1,6 @@
 'use client';
 
+import { siteHref } from '@/lib/officers/dashboard-url';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -273,7 +274,7 @@ export default function ListingBoard({
         }
         actions={
           <>
-            <LinkButton variant="ws-secondary" size="ws" href={isEvent ? '/events' : '/opportunities'}>
+            <LinkButton variant="ws-secondary" size="ws" href={siteHref(isEvent ? '/events' : '/opportunities')}>
               Public page <ArrowUpRight aria-hidden className="text-ws-icon" />
             </LinkButton>
             <LinkButton
@@ -558,7 +559,11 @@ function ListingRowMenu({
             <DropdownMenuItem
               className="min-h-11 text-[13px] sm:min-h-8"
               render={
-                <a href={kind === 'event' ? '/events' : '/opportunities'} target="_blank" rel="noopener noreferrer" />
+                <a
+                  href={siteHref(kind === 'event' ? '/events' : '/opportunities')}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                />
               }
             >
               <ArrowUpRight aria-hidden />

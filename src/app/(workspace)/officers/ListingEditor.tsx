@@ -1,5 +1,6 @@
 'use client';
 
+import { siteHref } from '@/lib/officers/dashboard-url';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -393,7 +394,11 @@ export default function ListingEditor({
                   <DropdownMenuItem
                     className="min-h-11 text-[13px] sm:min-h-8"
                     render={
-                      <a href={isEvent ? '/events' : '/opportunities'} target="_blank" rel="noopener noreferrer" />
+                      <a
+                        href={siteHref(isEvent ? '/events' : '/opportunities')}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      />
                     }
                   >
                     <ArrowUpRight aria-hidden />

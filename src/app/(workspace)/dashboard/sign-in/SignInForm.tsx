@@ -1,5 +1,6 @@
 'use client';
 
+import { dashboardPath } from '@/lib/officers/dashboard-url';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { FcGoogle } from 'react-icons/fc';
@@ -118,8 +119,8 @@ export default function SignInForm({
     try {
       const { error } = await officerAuthClient.signIn.social({
         provider: 'google',
-        callbackURL: '/dashboard',
-        errorCallbackURL: '/dashboard/sign-in?error=1',
+        callbackURL: dashboardPath(),
+        errorCallbackURL: dashboardPath('/sign-in?error=1'),
       });
       if (error) setFeedback({ tone: 'error', text: error.message ?? 'Google sign-in failed.' });
     } catch {
@@ -154,16 +155,16 @@ export default function SignInForm({
             setFeedback({ tone: 'error', text: error.message ?? 'Sign-in failed.' });
             setCredentialError(true);
           } else {
-            // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load drops cached workspace data after an auth change
-            window.location.assign('/dashboard');
+            // a full load drops cached workspace data after an auth change
+            window.location.assign(dashboardPath());
           }
           break;
         }
         case 'setup': {
           const { error } = await officerAuthClient.signIn.magicLink({
             email: submittedEmail,
-            callbackURL: '/dashboard/set-password',
-            errorCallbackURL: '/dashboard/sign-in?error=1',
+            callbackURL: dashboardPath('/set-password'),
+            errorCallbackURL: dashboardPath('/sign-in?error=1'),
           });
           setFeedback(
             error
@@ -175,7 +176,7 @@ export default function SignInForm({
         case 'forgot': {
           const { error } = await officerAuthClient.requestPasswordReset({
             email: submittedEmail,
-            redirectTo: '/dashboard/sign-in?reset=1',
+            redirectTo: dashboardPath('/sign-in?reset=1'),
           });
           setFeedback(
             error
@@ -206,8 +207,8 @@ export default function SignInForm({
             }
           } else {
             resetToken.current = undefined;
-            // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load drops cached workspace data after an auth change
-            window.location.assign('/dashboard/sign-in?reset=done');
+            // a full load drops cached workspace data after an auth change
+            window.location.assign(dashboardPath('/sign-in?reset=done'));
           }
           break;
         }

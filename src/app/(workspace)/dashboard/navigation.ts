@@ -1,3 +1,4 @@
+import { dashboardPath } from '@/lib/officers/dashboard-url';
 import { BriefcaseBusiness, CalendarDays, IdCard, Settings, UsersRound, type LucideIcon } from 'lucide-react';
 
 export type WorkspaceView = 'events' | 'opportunities' | 'ambassadors' | 'access' | 'account';
@@ -16,7 +17,7 @@ export const workspaceNavigation: {
   { key: 'account', label: 'Account', icon: Settings, group: 'workspace' },
 ];
 
-export const viewHref = (key: WorkspaceView) => (key === 'events' ? '/dashboard' : `/dashboard?view=${key}`);
+export const viewHref = (key: WorkspaceView) => (key === 'events' ? dashboardPath() : dashboardPath(`?view=${key}`));
 
 export const resolveView = (value: string | null | undefined): WorkspaceView =>
   workspaceNavigation.find(({ key }) => key === value)?.key ?? 'events';

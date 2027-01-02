@@ -1,3 +1,4 @@
+import { dashboardPath } from '@/lib/officers/dashboard-url';
 import Link from 'next/link';
 import { KeyRound, Lock } from 'lucide-react';
 import OfficerAvatar from '@/components/OfficerAvatar';
@@ -39,7 +40,7 @@ export function AccessDenied({ role }: { role: OfficerRole }) {
             </>
           }
           action={
-            <LinkButton href="/dashboard" variant="ws-secondary" size="ws">
+            <LinkButton href={dashboardPath()} variant="ws-secondary" size="ws">
               Back to events
             </LinkButton>
           }
@@ -175,7 +176,7 @@ export function AccountView({
                   <DisconnectMethod method="password" disabled={!canDisconnect} describedBy="password-locked" />
                 </>
               ) : (
-                <LinkButton href="/dashboard/set-password" variant="ws-secondary" size="ws-sm">
+                <LinkButton href={dashboardPath('/set-password')} variant="ws-secondary" size="ws-sm">
                   <KeyRound aria-hidden /> Set up password
                 </LinkButton>
               )}
@@ -206,7 +207,7 @@ export function MembersView({ editors, currentEmail }: { editors: OfficerMember[
                 ? 'They get an email with a one-time link to set up their sign-in. You can also share the '
                 : 'After inviting, share the '}
               <Link
-                href="/dashboard/sign-in"
+                href={dashboardPath('/sign-in')}
                 className="font-medium text-ws-accent underline underline-offset-2 hover:text-ws-accent-hover"
               >
                 officer sign-in page
